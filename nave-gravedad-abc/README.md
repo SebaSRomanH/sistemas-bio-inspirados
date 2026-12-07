@@ -1,4 +1,5 @@
 # Neuroevolución con ABC: una nave entre dos planetas
+Analisis de una nave que se pilotea sola (con una Red neuronal), y los pesos de la red son buscados por algoritmo colonia artificial de abejas
 
 Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. Su motor tiene cuatro propulsores (N, S, E, O) y la opción de no encender ninguno. Lo maneja una red neuronal pequeña, y sus pesos se buscan con el algoritmo de Colonia Artificial de Abejas (ABC): **cada abeja es una nave**, un vector θ con todos los pesos de su red.
 
@@ -13,7 +14,7 @@ Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. 
 5. **Entrenamiento 2, en vivo:** un especialista para tu escenario que parte del piloto general, igual que un *fine-tuning*.
 6. **¿Aprende a usar la gravedad?:** dos especialistas, uno apurado (α = 0,05) y otro ahorrador (α = 0,95). En la ejecución guardada, el ahorrador vuela con el motor apagado los primeros 7 segundos y lo usa solo el 19% del vuelo, contra el 100% del apurado.
 7. **¿Qué aprendió la red?:** el mapa de la política, con el propulsor que elige en cada punto del espacio.
-8. **Simulador interactivo:** arrastras el origen, el objetivo y los planetas, ajustas la importancia del combustible y la colmena se especializa en tiempo real.
+8. **Simulador interactivo:** eliges la posición del origen, del objetivo y de cada planeta (arrastrando o escribiendo las coordenadas) y el peso del combustible en el costo, y la colmena se especializa en tiempo real.
 
 ## Uso
 
