@@ -1,5 +1,5 @@
 # Neuroevolución con ABC: una nave entre dos planetas
-
+Analisis de una nave que se pilotea sola (con una Red neuronal), y los pesos de la red son buscados por algoritmo colonia artificial de abejas
 Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. Su motor tiene cuatro propulsores (N, S, E, O) y lo maneja una red neuronal pequeña. Los pesos de la red se buscan con el algoritmo de Colonia Artificial de Abejas (ABC): **cada abeja es una nave**, un vector θ con todos los pesos de su red.
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/nave-gravedad-abc/ABC_nave_gravedad.ipynb)
