@@ -1,19 +1,20 @@
 # Neuroevolución con ABC: una nave entre dos planetas
 
-Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. Su motor tiene cuatro propulsores (N, S, E, O) y lo maneja una red neuronal pequeña. Los pesos de la red se buscan con el algoritmo de Colonia Artificial de Abejas (ABC): **cada abeja es una nave**, un vector θ con todos los pesos de su red.
+Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. Su motor tiene cuatro propulsores (N, S, E, O) y la opción de no encender ninguno. Lo maneja una red neuronal pequeña, y sus pesos se buscan con el algoritmo de Colonia Artificial de Abejas (ABC): **cada abeja es una nave**, un vector θ con todos los pesos de su red.
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/nave-gravedad-abc/ABC_nave_gravedad.ipynb)
 
 ## Contenido
 
-1. **El problema:** física con gravedad newtoniana, 17 sensores y una red 17-6-5 con salida argmax.
-2. **Una nave = una abeja:** el costo escalonado de un vuelo (llegar < no llegar < chocar).
-3. **ABC para muchos parámetros:** variante con tasa de modificación MR (Akay y Karaboga, 2012) y evaluación en lote.
-4. **Entrenamiento 1, en vivo:** un piloto general que aprende a volar hacia objetivos al azar, y una prueba de generalización con objetivos nuevos.
-5. **Entrenamiento 2, en vivo:** un especialista para tu punto (`OBJETIVO` en la configuración), que parte del piloto general, igual que un *fine-tuning*.
-6. **¿Qué aprendió la red?:** el mapa de la política, con el propulsor que elige en cada punto del espacio.
-7. **Simulador interactivo:** el mismo modelo en JavaScript. Haces clic para marcar el objetivo o el origen (Shift + clic también marca el origen), y la colmena se especializa en tiempo real.
+1. **El problema:** física con gravedad newtoniana, 17 sensores relativos a la nave, una red 17-8-5 con conexión directa y salida argmax, y la acción "apagado".
+2. **Una nave = una abeja:** costo escalonado (llegar < no llegar < chocar), con un parámetro α que reparte el premio entre llegar rápido y gastar poco motor.
+3. **ABC para muchos parámetros:** variante con tasa de modificación MR (Akay y Karaboga, 2012), evaluación en lote y escenarios que se renuevan (mini-batch).
+4. **Entrenamiento 1, en vivo:** un piloto general entrenado con origen, objetivo y planetas al azar, y una prueba en escenarios nuevos.
+5. **Entrenamiento 2, en vivo:** un especialista para tu escenario que parte del piloto general, igual que un *fine-tuning*.
+6. **¿Aprende a usar la gravedad?:** dos especialistas, uno apurado (α = 0,05) y otro ahorrador (α = 0,95). En la ejecución guardada, el ahorrador vuela con el motor apagado los primeros 7 segundos y lo usa solo el 19% del vuelo, contra el 100% del apurado.
+7. **¿Qué aprendió la red?:** el mapa de la política, con el propulsor que elige en cada punto del espacio.
+8. **Simulador interactivo:** arrastras el origen, el objetivo y los planetas, ajustas la importancia del combustible y la colmena se especializa en tiempo real.
 
 ## Uso
 
-Ejecuta todo en orden en Colab. El entrenamiento general tarda unos 5 minutos. Las animaciones en vivo y el simulador necesitan un navegador que ejecute JavaScript, así que no se mueven en la vista previa de GitHub.
+Ejecuta todo en orden en Colab. El entrenamiento general tarda unos 8 minutos. Las vistas en vivo y el simulador necesitan un navegador que ejecute JavaScript, así que no se mueven en la vista previa de GitHub.
