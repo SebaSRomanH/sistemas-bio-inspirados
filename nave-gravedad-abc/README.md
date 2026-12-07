@@ -12,7 +12,7 @@ Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. 
 4. **Entrenamiento 1, en vivo:** un piloto general que aprende a volar hacia objetivos al azar, y una prueba de generalización con objetivos nuevos.
 5. **Entrenamiento 2, en vivo:** un especialista para tu punto (`OBJETIVO` en la configuración), que parte del piloto general, igual que un *fine-tuning*.
 6. **¿Qué aprendió la red?:** el mapa de la política, con el propulsor que elige en cada punto del espacio.
-7. **Simulador interactivo:** el mismo modelo en JavaScript. Haces clic en el espacio para marcar el objetivo y la colmena se especializa en tiempo real.
+7. **Simulador interactivo:** el mismo modelo en JavaScript. Haces clic para marcar el objetivo o el origen (Shift + clic también marca el origen), y la colmena se especializa en tiempo real.
 
 ## Uso
 
