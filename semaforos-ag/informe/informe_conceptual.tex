@@ -1,0 +1,213 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{preambulo}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Un algoritmo genético para coordinar\\[3pt] los semáforos de una ciudad pequeña\par}
+\vspace{10pt}
+{\large Sebastián Román, Israel Leiva, Alejandro Seguel, Juan Rojas}\\[2pt]
+{\small\itshape Magíster en Inteligencia Artificial $\cdot$ Sistemas Bio-Inspirados $\cdot$ Diciembre de 2026}\\[2pt]
+{\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}\\[3pt]
+{\small\bfseries\color{intu} Versión conceptual: las ideas y las ecuaciones esenciales, explicadas en palabras}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=black!3,colframe=black!3,boxrule=0pt,arc=0pt,left=14pt,right=14pt,top=6pt,bottom=6pt]
+\small
+\textbf{En pocas palabras.} Simulamos una ciudad de $6\times6$ cruces en hora punta y usamos un algoritmo genético (AG) para
+encontrar tiempos de semáforo que reduzcan la espera de los autos. La pregunta no es solo qué plan encontrar, sino cómo
+ajustar el propio AG: cuántos planes probar a la vez, cuántas generaciones, y con qué frecuencia mezclar y alterar planes.
+Probamos 10 valores de cada parámetro, 5 veces cada uno. Lo que más pesa es la mutación: con muy poca el AG se estanca, y con
+mucha busca a ciegas. Con la configuración recomendada, los planes del AG reducen el costo un 8,4\,\% frente al plan
+convencional en tráfico que nunca vieron, mientras que un plan al azar lo empeora un 164\,\%.
+\end{tcolorbox}
+
+%==========================================================
+\section{El problema}
+En Mini-Manhattan hay 25 manzanas y 36 cruces con semáforo (Figura~\ref{fig:red}a). Dos avenidas en cada sentido concentran
+más tráfico que las calles locales. Los autos entran por el borde, cruzan la ciudad por el camino más corto y salen por otro
+punto del borde.
+
+\textbf{Qué decide el AG.} En vez de ajustar 36 semáforos por separado, el plan tiene seis números:
+\begin{itemize}
+\item cuánto dura el verde Norte-Sur y Este-Oeste en las avenidas (entre 12 y 60 seg.);
+\item lo mismo en las calles locales;
+\item dos \emph{desfases}: cuántos segundos se adelanta cada semáforo respecto del de la columna (o fila) vecina (entre 0 y 30 seg.).
+\end{itemize}
+El amarillo (3 seg.) y el todo-rojo (1 seg.) son fijos, por seguridad. El plan convencional usa 30 seg. de verde en todo y
+ningún desfase: todos los semáforos cambian a la vez.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_red.png}
+\caption{(a) La ciudad simulada. (b) Qué hace un desfase: con 4,3 seg. por columna, el verde de cada columna empieza un poco
+antes que el de la siguiente.}\label{fig:red}
+\end{figure}
+
+\begin{intuicion}[: la ola verde]
+Si todos los semáforos de una avenida cambian a la vez, al pasar un verde es probable encontrar el siguiente en rojo. Si cada
+semáforo se enciende un poco antes que el siguiente, un auto que avanza a velocidad constante encuentra verde tras verde. Los
+desfases son la forma en que el AG puede descubrir esa ``ola verde'' sin que nadie se la explique.
+\end{intuicion}
+
+\textbf{Cómo se mide un plan.} Un simulador de colas hace circular autos durante 25 minutos simulados. Cada auto tarda
+8 seg. por cuadra, espera en una fila en cada cruce y, con luz verde, sale uno cada 2 seg. Si la fila siguiente está llena, no
+avanza aunque tenga verde. Al final se calcula un costo:
+\begin{equation}\label{eq:costo}
+\text{costo} = 0{,}85 \times \text{espera promedio por auto} + 0{,}15 \times \text{autos en cola en promedio}.
+\end{equation}
+Los autos que no alcanzan a terminar su viaje suman una penalización, para que un plan no ``gane'' dejando autos atrapados.
+Cada plan se prueba con los mismos 4 escenarios de tráfico y se promedia. Menos costo es mejor. El plan convencional tiene
+costo 82,3.
+
+\begin{intuicion}[: comparar en la misma cancha]
+Si cada plan se probara con un tráfico distinto, no sabríamos si ganó por ser mejor o por tocarle un día tranquilo. Por eso
+todos los planes enfrentan exactamente los mismos 4 escenarios, como dos equipos que juegan en la misma cancha y con el mismo
+clima.
+\end{intuicion}
+
+%==========================================================
+\section{El algoritmo genético}
+Un AG imita la evolución \cite{holland,goldberg}: mantiene una población de planes, se queda con los mejores, los combina y
+los altera un poco, generación tras generación (Algoritmo~\ref{alg:ag}).
+
+\begin{algorithm}[H]
+\small
+\caption{Cómo funciona el algoritmo genético}\label{alg:ag}
+\begin{algorithmic}[1]
+\Require tamaño de población $N$, generaciones $G$, prob.\ de cruce $p_c$, prob.\ de mutación $p_m$
+\State Crear $N$ planes al azar; el primero es el plan convencional
+\For{$g = 1, \dots, G$}
+  \State Simular cada plan y calcular su costo
+  \State Pasar los 2 mejores sin cambios \Comment{elitismo}
+  \While{falten planes para completar $N$}
+    \State Elegir dos padres: cada uno, el mejor de 3 planes al azar \Comment{torneo}
+    \State Con prob.\ $p_c$, mezclar sus números \Comment{cruce}
+    \State Con prob.\ $p_m$, alterar cada número un poco \Comment{mutación}
+  \EndWhile
+\EndFor
+\Ensure el mejor plan encontrado
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Los cuatro parámetros que estudiamos.}
+\begin{itemize}
+\item \emph{Tamaño de población}: cuántos planes conviven a la vez.
+\item \emph{Generaciones}: cuántas rondas de mejora se hacen.
+\item \emph{Probabilidad de cruce}: con qué frecuencia dos padres mezclan sus números. Cada número del hijo queda en algún
+punto entre los de sus padres.
+\item \emph{Probabilidad de mutación}: con qué frecuencia cada número recibe un empujón al azar. El empujón típico es de unos
+6 seg. en los verdes y 4 seg. en los desfases.
+\end{itemize}
+
+\begin{intuicion}[: cocinar una receta]
+La población es un grupo de cocineros con su propia versión de una receta. El torneo elige a los que mejor cocinan; el cruce
+combina dos recetas buenas; la mutación prueba un poco más de sal aquí o menos tiempo de horno allá. Si nadie se atreve a
+cambiar nada (mutación baja), todos terminan haciendo la misma receta. Si todos cambian todo cada vez (mutación alta), nunca se
+aprovecha lo que ya funcionaba.
+\end{intuicion}
+
+%==========================================================
+\section{Cómo lo probamos}
+Cambiamos un parámetro a la vez y dejamos los demás en la configuración de referencia: población 25, 20 generaciones, cruce
+0,7 y mutación 0,1. Probamos 10 valores de cada parámetro, y cada configuración se corrió 5 veces con distintas semillas
+(siempre las mismas cinco). Medimos tres cosas:
+\begin{itemize}
+\item \textbf{Aptitud media final}: qué tan buenos son, en promedio, todos los planes al terminar.
+\item \textbf{Éxito}: como no conocemos el mejor plan posible, una corrida es exitosa si su mejor plan baja el costo al menos
+un 10\,\% respecto del convencional (costo de 74,05 o menos).
+\item \textbf{Costo computacional}: cuántos planes distintos hubo que simular (las \emph{evaluaciones}).
+\end{itemize}
+Además, probamos los mejores planes en 30 escenarios de tráfico nuevos, y los comparamos con el plan convencional y con un plan
+sorteado al azar.
+
+%==========================================================
+\section{Qué encontramos}
+
+\textbf{El AG aprende rápido y luego se estanca.} Con la configuración de referencia, el mejor plan supera el umbral de éxito
+cerca de la generación 12 y queda en un costo de 73,5 (Figura~\ref{fig:conv}a). La diversidad de la población cae a una décima
+en las primeras 10 generaciones (Figura~\ref{fig:conv}b). Si el AG no parte desde el plan convencional, su mejor plan se queda
+en 77,5: con este presupuesto no alcanza a encontrar desde cero una zona de buenos planes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_convergencia.png}
+\caption{Configuración de referencia, promedio de 5 semillas. (a) Costo del mejor plan y de la población. (b) Qué tan
+distintos son los planes entre sí.}\label{fig:conv}
+\end{figure}
+
+\textbf{La mutación es el parámetro que más pesa} (Figura~\ref{fig:param}). Con mutación 0,4 o más ninguna corrida tiene
+éxito, y la aptitud media cae 32 puntos entre 0,02 y 0,8. La población y el cruce mueven los resultados menos que la variación
+normal entre corridas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_parametros.png}
+\caption{Aptitud media de la población final (arriba) y porcentaje de corridas exitosas (abajo) para los 10 valores de cada
+parámetro. En azul, la configuración de referencia.}\label{fig:param}
+\end{figure}
+
+\textbf{Más no siempre es mejor.} Desde 20 generaciones todas las corridas tienen éxito, y subir a 90 generaciones casi no cambia
+el resultado (73,3 contra 73,5), aunque cuesta casi cuatro veces más. Con el mismo gasto, da igual subir la población o las
+generaciones.
+
+\textbf{Un buen promedio no garantiza éxito.} Con mutación 0,02 la población tiene la mejor aptitud media de todo el estudio,
+pero solo el 40\,\% de las corridas tiene éxito: todos los planes se parecen demasiado y el AG deja de explorar. El éxito
+depende del mejor plan, no del promedio.
+
+\begin{intuicion}[: un curso donde todos copian]
+Si en un curso todos copian al mejor alumno, el promedio sube, pero nadie descubre una respuesta mejor que la suya. Una
+población muy pareja promedia bien y explora mal.
+\end{intuicion}
+
+\textbf{En tráfico nuevo, el AG sigue ganando} (Tabla~\ref{tab:cmp} y Figura~\ref{fig:cmp}). Los planes del AG son mejores que
+el convencional en los 30 escenarios nuevos, aunque la mejora baja de 10,8\,\% a 8,3\,\% respecto de los 4 escenarios con que se
+entrenaron. Un plan al azar, en cambio, desordena la ciudad: sus desfases no coinciden, las filas se llenan y bloquean los
+cruces anteriores, y la cola crece sin parar.
+
+\begin{table}[H]
+\centering\small
+\caption{Promedio en 30 escenarios de tráfico nuevos.}\label{tab:cmp}
+\begin{tabular}{lcccc}
+\toprule
+Plan & Costo & Autos en cola & Espera por auto & Viajes terminados \\
+\midrule
+Al azar & 219,2 & 150,6 & 170,2 seg. & 71,7\,\% \\
+Convencional & 83,0 & 49,8 & 56,4 seg. & 93,7\,\% \\
+Algoritmo genético & 76,0 & 44,8 & 50,7 seg. & 94,0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_comparacion.png}
+\caption{Autos en cola y espera acumulada por auto, minuto a minuto, en 30 escenarios nuevos.}\label{fig:cmp}
+\end{figure}
+
+\begin{intuicion}[: estudiar para la prueba]
+Entrenar con 4 escenarios es como estudiar con 4 pruebas antiguas: se rinde muy bien en esas y un poco menos en una prueba
+nueva. Esa diferencia (de 10,8\,\% a 8,3\,\%) es el sobreajuste. Más escenarios de entrenamiento la reducirían, a cambio de más
+simulaciones.
+\end{intuicion}
+
+%==========================================================
+\section{Conclusiones}
+\begin{itemize}
+\item \textbf{Recomendamos}: población 30, 20 generaciones, cruce 0,7 y mutación 0,1, partiendo del plan convencional.
+\item \textbf{Qué se obtiene}: éxito en las 5 corridas, costo de 73,3 y un 8,4\,\% menos que el plan convencional en tráfico
+nuevo, con 467 evaluaciones.
+\item \textbf{Lo más importante}: ajustar bien la mutación, cerca de 0,1. La población y el cruce influyen poco.
+\item \textbf{Plan resultante}: verdes de 27 a 30 seg. y desfases de 3 a 4,5 seg. El AG mejora el plan convencional sobre todo
+coordinando los semáforos.
+\item \textbf{Límites}: 5 corridas por configuración, un solo escenario horario, un parámetro a la vez y un umbral de éxito
+convencional. Con umbrales de 6, 8, 10 y 12\,\% el éxito global es 94, 83, 62 y 3\,\%, aunque las comparaciones no cambian.
+\end{itemize}
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{goldberg} D.~E. Goldberg. \emph{Genetic Algorithms in Search, Optimization, and Machine Learning}. Addison-Wesley, 1989.
+\bibitem{holland} J.~H. Holland. \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
+\end{thebibliography}
+
+\end{document}
