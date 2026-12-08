@@ -55,17 +55,17 @@
 \vspace{2pt}
 \begin{tcolorbox}[colback=black!3,colframe=black!3,boxrule=0pt,arc=0pt,left=14pt,right=14pt,top=6pt,bottom=6pt]
 \small
-\textbf{Resumen.} Se estudia un problema de persecución en un dominio bidimensional con obstáculos. Un perseguidor con dinámica
-de inercia, que controla su rapidez y su rumbo con aceleración y velocidad angular acotadas, debe capturar a presas con
-estrategias de evasión distintas: un conejo que se dirige a su madriguera con quiebres laterales estocásticos, un ciervo que
-huye mediante saltos intocables guiados por el tiempo hasta el contacto y sujetos a fatiga, y un humano que controla la presa
-en tiempo real. Se contrastan dos usos del algoritmo de Colonia Artificial de Abejas (ABC): \emph{(i)} neuroevolución fuera
-de línea, donde cada abeja codifica los 146 pesos de una política neuronal, y \emph{(ii)} control predictivo en línea, donde
-una colmena de 10 abejas resuelve cada 0,2\,s un problema de optimización de dos variables sobre un horizonte de 0,6\,s. En 60
-persecuciones de prueba con números aleatorios comunes, el controlador en línea captura al 63\,\% de los conejos, frente al
-33\,\% de un perseguidor directo. La política neuroevolucionada captura al ciervo con mayor frecuencia (73\,\% frente a 67\,\%)
-y en menos tiempo (7,7\,s frente a 9,7\,s). Los resultados sugieren que la replanificación frecuente compensa una predicción
-ingenua frente a maniobras abruptas, mientras que el aprendizaje fuera de línea capta mejor dinámicas lentas como la fatiga.
+\textbf{Resumen.} Se estudia un problema de persecución en un dominio bidimensional con obstáculos. Un perseguidor con inercia,
+cuyo giro máximo está limitado por su momentum ($\omega_{\max}=F_{\text{lat}}/(m\,s)$), debe capturar a presas con estrategias de
+evasión distintas: un conejo liviano que se dirige a su madriguera con quiebres laterales estocásticos, un ciervo más pesado que
+huye mediante saltos intocables guiados por el tiempo hasta el contacto y sujetos a fatiga, y un humano que controla la presa en
+tiempo real. Se contrastan dos usos del algoritmo de Colonia Artificial de Abejas (ABC): \emph{(i)} neuroevolución fuera de línea,
+donde cada abeja codifica los 146 pesos de una política neuronal, y \emph{(ii)} control predictivo en línea, donde una colmena de
+10 abejas resuelve cada 0,2\,s un problema de dos variables sobre un horizonte de 0,6\,s. Con conjuntos separados de entrenamiento,
+validación y prueba, y 100 persecuciones de prueba con números aleatorios comunes, contra el conejo los tres perseguidores quedan
+entre 60\,\% y 70\,\% de capturas, sin diferencias distinguibles del ruido. Contra el ciervo, el perseguidor directo captura 2 de 50;
+el control en línea, 11 de 50 (diferencia significativa en una prueba emparejada, $p=0{,}01$), y la red, 8 de 50 ($p=0{,}07$).
+La ventaja de la red frente al ciervo resulta sensible al paso de integración, mientras que los demás resultados son estables.
 
 \smallskip
 \textbf{Palabras clave:} colonia artificial de abejas, neuroevolución, control predictivo por modelo, persecución-evasión, inteligencia de enjambre.
@@ -99,38 +99,54 @@ rumbo, este último medido respecto al eje $X$. El controlador fija valores obje
 ellos con cambios acotados por paso, $\Delta t = 0{,}04$\,s:
 \begin{align}
   s_{t+1} &= s_t + \sat_{A\Delta t}\!\left(s^* - s_t\right), \label{eq:s}\\
-  \theta_{t+1} &= \theta_t + \sat_{\omega\Delta t}\!\left(w(\theta^* - \theta_t)\right), \label{eq:theta}\\
+  \theta_{t+1} &= \theta_t + \sat_{\,\min(\pi,\ \omega_{\max}(s_t)\Delta t)}\!\left(w(\theta^* - \theta_t)\right),
+  \qquad \omega_{\max}(s) = \frac{F_{\text{lat}}}{m\,s}, \label{eq:theta}\\
   \vec v_{t} &= s_{t+1}\,(\cos\theta_{t+1},\, \sin\theta_{t+1}), \qquad
   \vec p_{t+1} = \Pi_{\Omega\setminus\mathcal{B}}\!\left(\vec p_t + \vec v_t\,\Delta t\right), \label{eq:p}
 \end{align}
 donde $\sat_a(x)=\max(-a,\min(a,x))$, $w(\alpha)=((\alpha+\pi)\bmod 2\pi)-\pi$ lleva un ángulo a $(-\pi,\pi]$ y
 $\Pi$ proyecta al agente fuera de los obstáculos y dentro del dominio. Así, la componente de velocidad en $X$ e $Y$ queda
-determinada por la rapidez y el ángulo, y ninguno de los dos puede cambiar de golpe. Una consecuencia directa de
-\eqref{eq:theta} es el \emph{radio mínimo de giro} a rapidez $s$:
+determinada por la rapidez y el ángulo, y ninguno de los dos puede cambiar de golpe. Nótese que el rumbo se actualiza
+\emph{antes} que la rapidez, con el giro máximo correspondiente a la rapidez $s_t$ con que se empieza el paso.
+
+\paragraph{Giro limitado por el momentum.} El tope de \eqref{eq:theta} sale de la fuerza centrípeta: girar con velocidad angular
+$\omega$ a rapidez $s$ exige una fuerza lateral $F=m\,s\,\omega$, acotada por $F_{\text{lat}}$, la misma para todos los agentes.
+Equivalentemente, el ángulo girado en un paso es a lo más el impulso lateral dividido por el momentum, $\Delta\theta\le
+F_{\text{lat}}\Delta t/(m\,s)$. De ahí el \emph{radio mínimo de giro}
 \begin{equation}
-  R_{\min} = \frac{s}{\omega_{\max}}. \label{eq:radio}
+  r_{\min}(s) = \frac{s}{\omega_{\max}(s)} = \frac{m\,s^2}{F_{\text{lat}}}, \label{eq:radio}
 \end{equation}
+cuadrático en la rapidez. Si la fuerza lateral proviniera solo del roce ($F_{\text{lat}}=\mu m g$), la masa se cancelaría y
+todos girarían igual; aquí se supone que la limitan los músculos, y por eso pesar más significa girar peor.
+
+\paragraph{Giro libre en reposo.} Cuando $s_t\to0$, $\omega_{\max}\to\infty$ y el tope por paso queda en $\pi$: un agente detenido
+puede orientarse hacia cualquier lado en un solo paso. Es un supuesto del modelo, no una consecuencia física: el giro completo en
+un paso ocurre solo si $s_t < F_{\text{lat}}\Delta t/(m\pi)$, es decir, $s_t<0{,}006$ para el perseguidor con $\Delta t=0{,}04$\,s.
+Como el tope por paso depende de $\Delta t$, la Sección~\ref{sec:resultados} repite la prueba con $\Delta t=0{,}02$ y $0{,}08$\,s.
 
 \begin{table}[h]
 \centering\small
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
 \toprule
- & Rapidez máx. & $A_{\max}$ & $\omega_{\max}$ (rad/s) & $R_{\min}$ \\
+ & Masa $m$ & Rapidez máx. & $A_{\max}$ & $\omega_{\max}$ a esa rapidez (rad/s) & $r_{\min}$ a esa rapidez \\
 \midrule
-Perseguidor & 0,36 & 0,9 & 2,2 & 0,164 \\
-Conejo & 0,30 & 2,5 & 8,0 & 0,038 \\
-Ciervo & 0,33 (salto 0,70) & 1,8 & 5,0 & 0,066 \\
+Perseguidor & 1,0 & 0,36 & 0,9 & 1,3 & 0,27 \\
+Conejo & 0,2 & 0,30 & 2,5 & 7,9 & 0,04 \\
+Ciervo & 1,8 & 0,33 (salto 0,70) & 1,8 & 0,8 & 0,41 \\
 \bottomrule
 \end{tabular}
-\caption{Parámetros de inercia. El perseguidor es el más rápido en línea recta, pero su radio de giro es más de cuatro veces el del conejo.}
+\caption{Parámetros de inercia, con la misma fuerza lateral máxima $F_{\text{lat}}=0{,}475$ para todos. El perseguidor es el más
+rápido en línea recta; el conejo, liviano, gira casi en el acto; el ciervo, más pesado, gira peor que el perseguidor y se defiende
+saltando.}
 \label{tab:inercia}
 \end{table}
 
 \begin{intuicion}[: un camión contra una moto]
-En una autopista el camión gana, pero en una calle estrecha la moto dobla en una esquina y el camión necesita media
-cuadra para hacer lo mismo. La ecuación \eqref{eq:radio} cuantifica exactamente eso: con $R_{\min}=0{,}164$ frente a $0{,}038$,
-cada vez que el conejo quiebra, el perseguidor describe un arco de más de cuatro veces su radio antes de volver a apuntarle.
-La persecución no la decide la rapidez, sino la tensión entre rapidez y maniobrabilidad \cite{howland}.
+En una autopista el camión gana, pero en una calle estrecha la moto dobla en una esquina y el camión necesita media cuadra para
+hacer lo mismo. La ecuación \eqref{eq:radio} lo cuantifica: el radio crece con la masa y con el \emph{cuadrado} de la rapidez.
+A toda velocidad, el perseguidor necesita un radio de 0,27 y el conejo uno de 0,04, así que cada quiebre lo obliga a describir
+un arco unas siete veces mayor. Para girar cerrado, el perseguidor tiene que frenar primero: decidir \emph{cuándo frenar} pasa a
+ser parte de la estrategia. La persecución no la decide la rapidez, sino la tensión entre rapidez y maniobrabilidad \cite{howland}.
 \end{intuicion}
 
 \subsection{Geometría de la persecución y ángulo de anticipación}
@@ -210,16 +226,17 @@ La dirección del salto se elige entre nueve candidatas $\vec u_k = \mathrm{Rot}
 $\phi_k\in\{-90^\circ,-67{,}5^\circ,\dots,90^\circ\}$, maximizando el espacio libre en el punto de aterrizaje
 $\vec L_k = \vec q + V_s T_s \vec u_k$ y la distancia a la posición futura del perseguidor:
 \begin{equation}
-  k^\star = \argmax_k \;\Big[\,2\min\!\big(\ell(\vec L_k),\,m\big) + \big\lVert \vec L_k - (\vec p + \vec v_p T_s)\big\rVert\,\Big],\label{eq:salto}
+  k^\star = \argmax_k \;\Big[\,2\min\!\big(\ell(\vec L_k),\,m_b\big) + \big\lVert \vec L_k - (\vec p + \vec v_p T_s)\big\rVert\,\Big],\label{eq:salto}
 \end{equation}
-donde $\ell(\cdot)$ es la distancia al borde y $m=0{,}25$. Durante el salto ($T_s=0{,}45$\,s a $V_s=0{,}70$) el ciervo es intocable y
+donde $\ell(\cdot)$ es la distancia al borde y $m_b=0{,}25$. Durante el salto ($T_s=0{,}45$\,s a $V_s=0{,}70$) el ciervo es intocable y
 pasa sobre los obstáculos. La fatiga se modela con una energía $E\in[0,1]$:
 \begin{equation}
   E_{t+1}=\min(1,\,E_t+\rho\,\Delta t)\ \text{en el suelo},\qquad E\leftarrow E-c_s\ \text{al saltar (solo si } E\ge c_s),
   \qquad s^*_{\text{ciervo}} = V_c\,(0{,}8+0{,}2E), \label{eq:energia}
 \end{equation}
 con $c_s=0{,}35$ y $\rho=0{,}06$\,s$^{-1}$: con la energía completa, el ciervo encadena dos saltos y luego necesita casi seis segundos para
-recuperar cada uno.
+recuperar cada uno. Con masa 1,8, corriendo gira peor que el perseguidor (Tabla~\ref{tab:inercia}): su defensa real son los
+saltos, durante los cuales no puede corregir la dirección.
 
 \begin{intuicion}[: tau, quiebres y baterías]
 La regla \eqref{eq:tau} es la variable $\tau$ de Lee \cite{lee}: un conductor no frena por la distancia al auto de adelante, sino
@@ -286,6 +303,12 @@ renovando el conjunto $\{\xi_k\}$ cada 25 ciclos (\emph{mini-batch}). Dentro de 
 mismas persecuciones (\emph{números aleatorios comunes}), lo que reduce la varianza al compararlas. Con $SN=30$, $MR=0{,}2$ y 600
 ciclos, el entrenamiento simula del orden de $600\times 2SN\times K\approx 1{,}1\times10^{6}$ persecuciones.
 
+\paragraph{Validación fija y elección de la red.} Como el conjunto de entrenamiento cambia cada 25 ciclos, su costo salta con cada
+renovación y no sirve para comparar ciclos entre sí. Por eso, en cada renovación la mejor red se evalúa también en 40 persecuciones
+de \emph{validación} fijas, y al final se elige la red con menor costo de validación, no la del último ciclo. Las persecuciones de
+\emph{prueba}, con otra semilla, solo se usan en la comparación final. Todos los conjuntos se generan por tipo de presa, de modo que
+cada conejo parte a más de 0,4 de su madriguera.
+
 \begin{intuicion}[: estudiar con muchos ensayos]
 Un estudiante que memoriza un solo ensayo saca puntaje perfecto en ese ensayo y falla en la prueba real. Renovar las
 persecuciones de \eqref{eq:saa} es practicar con ensayos distintos: el costo de cada ciclo es más ruidoso, pero lo que
@@ -318,36 +341,65 @@ La fortaleza del método no está en predecir bien, sino en corregir seguido.
 
 %==========================================================
 \section{Diseño experimental}
-Los tres perseguidores se evalúan sobre las mismas 60 persecuciones de prueba, 30 con conejo y 30 con ciervo, nunca vistas en
-el entrenamiento, con idénticas posiciones iniciales y la misma secuencia aleatoria de quiebres y saltos. Como línea base se
-usa la persecución pura ($\delta=0$, $s^*\approx 0{,}34$). Se reportan la tasa de captura y el tiempo medio de captura,
-calculado solo sobre las persecuciones exitosas.
+Se usan tres conjuntos de persecuciones con semillas distintas: entrenamiento (30 por evaluación, renovadas cada 25 ciclos),
+validación (40 fijas, para seguir el entrenamiento y elegir la red) y prueba (100: 50 conejos y 50 ciervos, usadas solo al final).
+Los tres perseguidores enfrentan las mismas persecuciones de prueba, con idénticas posiciones iniciales y la misma secuencia
+aleatoria de quiebres y saltos. Como línea base se usa la persecución pura ($\delta=0$). Para cada presa se reportan:
+\begin{itemize}\setlength\itemsep{1pt}
+\item el número de capturas $k$ de $n=50$ y la tasa $k/n$, con su intervalo de confianza del 95\,\% de Wilson;
+\item el tiempo medio \emph{de las capturas}, que no incluye las persecuciones en que la presa escapa;
+\item la comparación emparejada con la línea base mediante la prueba exacta de McNemar, que solo usa las persecuciones en que
+un perseguidor captura y el otro no.
+\end{itemize}
+Además, la prueba del perseguidor directo y de la red se repite con $\Delta t$ = 0,02, 0,04 y 0,08\,s sobre las mismas
+persecuciones, para comprobar que los resultados no dependen del paso de integración.
 
-\section{Resultados}
+\section{Resultados}\label{sec:resultados}
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{lcccc}
+\begin{tabular}{lcccccc}
 \toprule
- & \multicolumn{2}{c}{Conejo} & \multicolumn{2}{c}{Ciervo}\\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Perseguidor & Captura & Tiempo medio & Captura & Tiempo medio\\
+ & \multicolumn{3}{c}{Conejo} & \multicolumn{3}{c}{Ciervo}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Perseguidor & Capturas & IC 95\,\% & Tiempo & Capturas & IC 95\,\% & Tiempo\\
 \midrule
-Directo ($\delta=0$) & 33\,\% & 1,4 s & 67\,\% & 9,7 s\\
-Red entrenada con ABC & 37\,\% & 1,6 s & \textbf{73\,\%} & \textbf{7,7 s}\\
-ABC en línea (MPC) & \textbf{63\,\%} & 1,9 s & 70\,\% & 10,4 s\\
+Directo ($\delta=0$) & 30/50 (60\,\%) & [46, 72] & 1,3 s & 2/50 (4\,\%) & [1, 13] & 13,4 s\\
+Red entrenada con ABC & 35/50 (70\,\%) & [56, 81] & 1,3 s & 8/50 (16\,\%) & [8, 29] & 10,3 s\\
+ABC en línea (MPC) & 30/50 (60\,\%) & [46, 72] & 1,9 s & 11/50 (22\,\%) & [13, 35] & 13,9 s\\
 \bottomrule
 \end{tabular}
-\caption{Resultados en 60 persecuciones de prueba (30 por presa). El tiempo medio considera solo las capturas.}
+\caption{Resultados en las 100 persecuciones de prueba. El tiempo es el medio de las capturas.}
 \label{tab:res}
 \end{table}
+
+Frente al conejo, ningún perseguidor se distingue de la línea base: en la prueba de McNemar, la red captura en 8 persecuciones en que
+el directo falla y falla en 3 en que el directo captura ($p=0{,}23$), y el control en línea queda 8 a 8 ($p=1$). Frente al ciervo, el
+control en línea captura en 10 persecuciones en que el directo falla, contra 1 en sentido contrario ($p=0{,}012$); la red, 7 contra 1
+($p=0{,}07$).
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{fig_resultados.png}
-\caption{(a) Tasa de captura y (b) tiempo medio de captura por perseguidor y presa.}
+\caption{(a) Tasa de captura con su intervalo de confianza del 95\,\% y (b) tiempo medio de las capturas, por perseguidor y presa.}
 \label{fig:res}
 \end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llccc}
+\toprule
+Perseguidor & Presa & $\Delta t=0{,}02$\,s & $\Delta t=0{,}04$\,s & $\Delta t=0{,}08$\,s\\
+\midrule
+Directo & Conejo & 31/50 & 30/50 & 28/50\\
+Directo & Ciervo & 4/50 & 2/50 & 1/50\\
+Red ABC & Conejo & 35/50 & 35/50 & 33/50\\
+Red ABC & Ciervo & \textbf{17/50} & 8/50 & 8/50\\
+\bottomrule
+\end{tabular}
+\caption{Capturas según el paso de integración. La red se entrenó con $\Delta t=0{,}04$\,s.}
+\label{tab:dt}
+\end{table}
 
 \begin{figure}[H]
 \centering
@@ -359,45 +411,49 @@ Los círculos verdes son obstáculos y el círculo oscuro, la madriguera. La $\t
 
 %==========================================================
 \section{Discusión}
-\paragraph{Conejo: corregir rápido es mejor que predecir bien.} El controlador en línea casi duplica la tasa de captura de la
-persecución pura. Su predicción \eqref{eq:pred} falla precisamente en el quiebre, pero cada 0,2\,s vuelve a resolver
-\eqref{eq:mpc}, y su colmena incluye jugadas más lentas o más abiertas que reducen el radio efectivo de giro
-\eqref{eq:radio} y le permiten seguir el cambio de dirección en lugar de pasarse de largo (Figura~\ref{fig:tray}, arriba). La red
-entrenada apenas supera a la línea base: un quiebre con ángulo, duración y momento aleatorios es, por construcción, difícil de
-anticipar desde la experiencia.
+\paragraph{Conejo: el giro libre en reposo empareja la cancha.} Con la física actual, frenar devuelve al perseguidor toda su
+maniobrabilidad: detenido puede orientarse hacia cualquier lado en un paso. Cuando el conejo quiebra y el perseguidor se pasa de
+largo, basta con frenar y reorientarse, y por eso incluso la persecución pura captura al 60\,\% de los conejos. Las dos formas de ABC
+no muestran una ventaja que se distinga del ruido. El control en línea tarda algo más en capturar (1,9\,s contra 1,3\,s), porque sus
+planes más lentos o más abiertos sacrifican velocidad para seguir el quiebre.
 
-\paragraph{Ciervo: aprender la dinámica lenta.} La política neuroevolucionada captura al ciervo con más frecuencia y unos dos
-segundos antes que las alternativas. Ve la energía de la presa como observación, y su objetivo \eqref{eq:costo} integra
-persecuciones completas, de hasta 15\,s. Puede aprender así que perseguir cada salto desperdicia el giro y que conviene cerrar
-cuando la energía se agota. Esa dinámica ocurre en una escala de varios segundos, muy por encima del horizonte de 0,6\,s del
-controlador en línea.
+\paragraph{Ciervo: replanificar alrededor de los saltos.} El ciervo, más pesado que el perseguidor, gira peor que él y se defiende
+saltando. El perseguidor directo corre detrás de cada salto y casi nunca lo alcanza (2 de 50). El control en línea es el único con
+una ventaja estadísticamente clara: frena cuando el ciervo salta, se reorienta y llega con rapidez suficiente para cerrar cuando
+aterriza. La red mejora al directo en la misma dirección, pero con menos evidencia.
 
 \begin{intuicion}[: instinto entrenado y deliberación]
-La red se parece a un instinto entrenado: responde de inmediato, con lo aprendido en miles de experiencias, y por eso capta
-patrones lentos como el cansancio del ciervo. El controlador en línea se parece a la deliberación consciente: no trae
-experiencia previa, pero piensa cada jugada en el momento, y por eso reacciona mejor a lo inesperado. Ninguno domina al otro
-en todas las presas.
+La red se parece a un instinto entrenado: responde de inmediato con lo aprendido, pero solo sabe lo que vio. El controlador en línea
+se parece a la deliberación: no trae experiencia previa, pero piensa cada jugada en el momento, y por eso reacciona mejor a lo
+inesperado, como el aterrizaje de un salto.
 \end{intuicion}
 
-\paragraph{Costo computacional.} Los dos enfoques reparten el cómputo de forma opuesta. La neuroevolución concentra
-$\sim\!10^{6}$ persecuciones simuladas en el entrenamiento, y luego cada decisión cuesta una sola evaluación de la red. El control
-en línea no requiere entrenamiento, pero cada segundo de juego exige del orden de $5\times110\times15\approx 8\times10^{3}$ pasos
-de simulación.
+\paragraph{Sensibilidad al paso de integración.} Los resultados contra el conejo y los del perseguidor directo casi no cambian
+entre $\Delta t=0{,}02$ y $0{,}08$\,s (Tabla~\ref{tab:dt}). La excepción es la red contra el ciervo, que duplica sus capturas con
+$\Delta t=0{,}02$\,s. La red se entrenó con un paso fijo y probablemente aprovecha detalles de la dinámica discreta, como el tope de
+giro por paso. Su resultado contra el ciervo debe leerse con cautela.
 
-\paragraph{Limitaciones.} Los resultados provienen de una semilla y de 30 persecuciones por presa. Con ese tamaño, el
-intervalo de confianza del 95\,\% de una proporción es de aproximadamente $\pm18$ puntos porcentuales, por lo que solo la ventaja
-del controlador en línea frente al conejo (63\,\% frente a 33\,\%) es claramente mayor que el ruido. Además, la curva de costo de la
-neuroevolución no había convergido a los 600 ciclos.
+\paragraph{Lo que mostró la validación fija.} El costo de validación baja durante los primeros 50 ciclos y después oscila alrededor
+de 0,9, aunque el costo de entrenamiento siga cayendo dentro de cada conjunto. Las mejoras aparentes de la curva de entrenamiento se
+deben sobre todo a que cambia la muestra. Más ciclos no bastan: harían falta más persecuciones por evaluación o una red más grande.
+
+\paragraph{Costo computacional.} La neuroevolución concentra cerca de un millón de persecuciones simuladas en el entrenamiento, y
+luego cada decisión cuesta una sola evaluación de la red. El control en línea no requiere entrenamiento, pero cada segundo de juego
+exige unos 8.000 pasos de simulación.
+
+\paragraph{Limitaciones.} Los resultados provienen de una sola semilla de entrenamiento y de 50 persecuciones de prueba por presa.
+Con ese tamaño, el intervalo de confianza de una tasa tiene una semiamplitud de hasta 14 puntos porcentuales. Repetir el
+entrenamiento con varias semillas permitiría separar el efecto del método del efecto de una corrida particular.
 
 %==========================================================
 \section{Conclusiones y trabajo futuro}
-Un mismo algoritmo poblacional resolvió dos problemas de naturaleza distinta: una búsqueda en $\R^{146}$ realizada una vez, y
-una búsqueda en $\R^{2}$ repetida cinco veces por segundo. La comparación revela un compromiso entre \emph{aprender antes},
-que capta regularidades de largo plazo, y \emph{pensar en el momento}, que absorbe maniobras abruptas mediante replanificación.
-Se proponen tres extensiones:
+Un mismo algoritmo poblacional resolvió dos problemas de naturaleza distinta: una búsqueda en 146 dimensiones realizada una vez, y
+una búsqueda en 2 dimensiones repetida cinco veces por segundo. Con un perseguidor que recupera toda su maniobrabilidad al detenerse,
+el conejo deja de ser un desafío que distinga a los métodos; el ciervo, que se defiende saltando, sí lo es, y ahí la replanificación
+frecuente del control en línea es la estrategia más clara. Se proponen tres extensiones:
 \begin{enumerate}\setlength\itemsep{1pt}
 \item un esquema híbrido, en el que la política neuronal sea la abeja inicial del control en línea;
-\item una evaluación con múltiples semillas y pruebas de significancia;
+\item repetir el entrenamiento con varias semillas y entrenar con pasos de integración variables, para obtener una red robusta a $\Delta t$;
 \item la \emph{coevolución} depredador-presa, entrenando también a la presa con su propia colmena.
 \end{enumerate}
 

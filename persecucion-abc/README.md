@@ -37,16 +37,20 @@ El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 | Una abeja es | Los pesos de una red 15-8-2 (146 números) | Una jugada: rapidez y ángulo de anticipación |
 | Se optimiza | Antes, contra conejos y ciervos | Durante la persecución, cada 0,2 s |
 
-## Resultados (60 persecuciones de prueba)
+## Resultados (100 persecuciones de prueba: 50 conejos y 50 ciervos)
 
-| Perseguidor | Conejo: capturas | Ciervo: capturas | Ciervo: tiempo medio |
+Entrenamiento, validación y prueba usan persecuciones separadas. La red final es la de menor costo en una validación fija, y las persecuciones de prueba solo se usan al final.
+
+| Perseguidor | Conejo: capturas | Ciervo: capturas | Ciervo: tiempo medio de las capturas |
 |---|---|---|---|
-| Directo (sin ABC) | 53% | 3% | 14,3 s |
-| Red entrenada con ABC | 57% | 3% | 9,8 s |
-| ABC en vivo | 60% | 27% | 13,3 s |
+| Directo (sin ABC) | 30/50 (60 %) | 2/50 (4 %) | 13,4 s |
+| Red entrenada con ABC | 35/50 (70 %) | 8/50 (16 %) | 10,3 s |
+| ABC en vivo | 30/50 (60 %) | 11/50 (22 %) | 13,9 s |
 
-Como detenido se puede girar hacia cualquier lado, frenar es una forma de reorientarse: contra el conejo incluso el directo atrapa a la mitad. Contra el ciervo, el ABC en vivo es casi el único que lo logra, porque administra cuándo frenar y cuándo cerrar.
+- **Contra el conejo**, las diferencias no se distinguen del ruido. Como detenido se puede girar hacia cualquier lado, frenar es una forma de reorientarse, así que incluso el directo atrapa a la mayoría.
+- **Contra el ciervo**, el ABC en vivo supera al directo en una comparación emparejada (McNemar, p = 0,01). La red también lo supera, pero con menos evidencia (p = 0,07).
+- **Sensibilidad al paso de tiempo:** con Δt = 0,02, 0,04 y 0,08 s, los resultados contra el conejo y los del directo casi no cambian. La red contra el ciervo sí cambia: con 0,02 s captura 17 de 50.
 
 ## Simulador
 
-Al final del notebook hay un simulador donde eliges la presa (conejo, ciervo o tú) y el perseguidor (red, ABC en vivo o directo). Si eres la presa, te mueves con las flechas o WASD, y Shift es un sprint con energía limitada. El simulador necesita un navegador que ejecute JavaScript (Colab o Jupyter), así que no se mueve en la vista previa de GitHub. El entrenamiento de la red tarda unos 10 minutos en Colab.
+Al final del notebook hay un simulador donde eliges la presa (conejo, ciervo o tú) y el perseguidor (red, ABC en vivo o directo). Si eres la presa, te mueves con las flechas o WASD, y Shift es un sprint con energía limitada. El simulador necesita un navegador que ejecute JavaScript (Colab o Jupyter), así que no se mueve en la vista previa de GitHub. El entrenamiento de la red tarda unos 10 minutos en Colab. Los informes en PDF describen el modelo actual: giro limitado por el momentum y giro libre en reposo.
