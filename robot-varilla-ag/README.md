@@ -25,12 +25,27 @@ El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la ver
 7. **Robustez:** otros ángulos iniciales, empujones y varillas de otro largo.
 8. **Ablación de G:** qué pasa al apagar piezas de la función de ganancia (aparece el "molinete").
 9. **Animación.**
+10. **CoppeliaSim:** la misma red probada en otro motor de física (sección 12).
 
 ## Resultados de la ejecución guardada
 
 - Levanta la varilla en 1,1 s y luego la mantiene con un desvío máximo de 0,14°.
 - Sin el premio a los 90° ni el castigo al giro, la varilla termina dando vueltas: solo pasa el 41 % del tiempo final cerca de la vertical.
 - El AG converge en 4 de cada 6 semillas; por eso el notebook reintenta con otra semilla si G queda bajo 1,6.
+
+## La red en CoppeliaSim (sim-to-sim)
+
+[`coppelia_varilla.py`](coppelia_varilla.py) prueba el controlador entrenado en **CoppeliaSim**, un simulador de robótica con motores de física reales (Bullet, ODE, MuJoCo, Newton, Vortex). Se conecta con la ZeroMQ remote API, arma la escena por código (riel, carro con articulación prismática y varilla con articulación libre) y controla el carro paso a paso con la red y el modelo del motor DC. Al final compara CoppeliaSim con la física del notebook: la diferencia es la brecha de realidad que hay que cerrar antes de llevar el controlador a un robot de verdad.
+
+```bash
+pip install coppeliasim-zmqremoteapi-client numpy matplotlib
+# con CoppeliaSim 4.6+ abierto:
+python coppelia_varilla.py                    # motor de física por defecto
+python coppelia_varilla.py --motor mujoco --empujon 6.5 3.0
+python coppelia_varilla.py --sin-coppelia     # solo la física del notebook
+```
+
+Los pesos de la red entrenada están en [`pesos_varilla.json`](pesos_varilla.json). Con `--sin-coppelia` el script reproduce el resultado del notebook (G = 1,738).
 
 ## Uso
 
