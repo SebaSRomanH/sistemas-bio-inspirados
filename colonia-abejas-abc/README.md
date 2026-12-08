@@ -6,6 +6,12 @@ Notebook didáctico del algoritmo ABC (Karaboga, 2005), de la intuición a una a
 
 **Simulador web (también en el celular):** [`simulador.html`](simulador.html). Puedes mover la referencia y el consumo en vivo, ajustar el PID u optimizarlo con ABC en el navegador.
 
+**Informe** (dos versiones, con recuadros de intuición y analogías):
+- [Versión conceptual](Informe_estanque_ABC_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
+- [Versión teórica](Informe_estanque_ABC_teorico.pdf): la formulación matemática completa, con la planta (balance de masa, Torricelli, válvulas y su linealización), el PID con anti-windup y rango dividido, la función objetivo, ABC y el análisis del ruido en el término derivativo.
+
+El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la versión teórica: `pdflatex "\def\TEORICO{}\input{informe_estanque}"`.
+
 ## Contenido
 
 1. **Fundamentos**: analogía biológica, ecuaciones y pseudocódigo.
