@@ -7,7 +7,7 @@ Un perseguidor controla su rapidez y su ángulo respecto al eje X (de ahí salen
 - un **ciervo** que huye con saltos hacia el espacio abierto, es intocable en el aire y se cansa;
 - un **humano**, que eres tú con el teclado.
 
-**Física del giro.** Para girar hace falta una fuerza centrípeta m·v·ω, y la fuerza lateral es limitada, así que el giro máximo es ω_max = min(W₀, F_lat / (m·v)): a baja rapidez se gira 90° en un instante, y a toda velocidad casi no se puede. La regla es la misma para todos y solo cambia la masa:
+**Física del giro.** Para girar hace falta una fuerza centrípeta m·v·ω, y la fuerza lateral es limitada, así que el giro máximo es ω_max = F_lat / (m·v): detenido se puede girar hacia cualquier lado (360°), y a toda velocidad casi no se puede. La regla es la misma para todos y solo cambia la masa:
 
 | | Masa | Giro a su rapidez máxima |
 |---|---|---|
@@ -41,11 +41,11 @@ El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 
 | Perseguidor | Conejo: capturas | Ciervo: capturas | Ciervo: tiempo medio |
 |---|---|---|---|
-| Directo (sin ABC) | 27% | 13% | 11,4 s |
-| Red entrenada con ABC | 40% | 7% | 11,2 s |
-| ABC en vivo | 53% | 37% | 13,3 s |
+| Directo (sin ABC) | 53% | 3% | 14,3 s |
+| Red entrenada con ABC | 57% | 3% | 9,8 s |
+| ABC en vivo | 60% | 27% | 13,3 s |
 
-Con la física del giro según la inercia, el ABC en vivo es el que mejor administra cuándo frenar y cuándo cerrar. La red entrenada mejora al directo contra el conejo, pero no contra el ciervo con 600 ciclos.
+Como detenido se puede girar hacia cualquier lado, frenar es una forma de reorientarse: contra el conejo incluso el directo atrapa a la mitad. Contra el ciervo, el ABC en vivo es casi el único que lo logra, porque administra cuándo frenar y cuándo cerrar.
 
 ## Simulador
 
