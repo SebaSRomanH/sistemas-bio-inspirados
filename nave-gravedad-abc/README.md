@@ -7,6 +7,12 @@ Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. 
 
 **Simulador web (también en el celular):** [`simulador.html`](simulador.html). Puedes arrastrar planetas, origen y objetivo, ajustar el peso del combustible y ver a la colmena especializarse en tiempo real.
 
+**Informe** (dos versiones, con recuadros de intuición y analogías):
+- [Versión conceptual](Informe_nave_ABC_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
+- [Versión teórica](Informe_nave_ABC_teorico.pdf): la formulación matemática completa, con la gravedad suavizada, el integrador simpléctico y la conservación de la energía, la red con conexión directa, el costo con α, ABC con MR y mini-batch, y el ajuste fino.
+
+El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la versión teórica: `pdflatex "\def\TEORICO{}\input{informe_nave}"`.
+
 ## Contenido
 
 1. **El problema:** física con gravedad newtoniana, 17 sensores relativos a la nave, una red 17-8-5 con conexión directa y salida argmax, y la acción "apagado".

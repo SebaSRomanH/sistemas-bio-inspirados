@@ -1,0 +1,53 @@
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{babel}
+\babelprovide[import,main]{spanish}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\usepackage[a4paper,margin=2.3cm,top=2.2cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array}
+\usepackage{graphicx}
+\usepackage[most]{tcolorbox}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,angles,quotes,calc,decorations.pathmorphing}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{intu}{HTML}{2B6CB0}
+\definecolor{gris}{HTML}{555555}
+\newtcolorbox{intuicion}[1][]{enhanced,breakable,colback=intu!5,colframe=intu!70,boxrule=0pt,leftrule=2.2pt,
+  arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,
+  coltitle=intu!80!black,attach title to upper={\ },title={Intuición#1.},before skip=6pt,after skip=8pt,fontupper=\small}
+\newtcolorbox{resumenbox}{colback=black!3,colframe=black!3,boxrule=0pt,arc=0pt,left=14pt,right=14pt,top=6pt,bottom=6pt,fontupper=\small}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\sat}{sat}
+\newcommand{\R}{\mathbb{R}}
+\renewcommand{\vec}[1]{\mathbf{#1}}
+
+\newif\ifteorico
+\ifdefined\TEORICO \teoricotrue \else \teoricofalse \fi
+\newcommand{\etiquetaversion}{\ifteorico Versión teórica: formulación matemática completa\else Versión conceptual\fi}
+
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[R]{\footnotesize\color{gris}\thepage}
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\encabezado}[3]{%
+  \fancyfoot[L]{\footnotesize\color{gris}S.~Román $\cdot$ #3 $\cdot$ Desarrollado con Claude (Anthropic)}
+  \begin{center}
+  {\LARGE\bfseries #1\par}\vspace{4pt}{\large\bfseries #2\par}
+  \vspace{10pt}
+  {\large Sebastián Román}\\[2pt]
+  {\small\itshape Magíster en Inteligencia Artificial $\cdot$ Sistemas Bio-Inspirados $\cdot$ Diciembre de 2026}\\[2pt]
+  {\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}\\[3pt]
+  {\small\bfseries\color{intu} \etiquetaversion}
+  \end{center}\vspace{2pt}}

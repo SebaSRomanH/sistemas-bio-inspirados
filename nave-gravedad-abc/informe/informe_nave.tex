@@ -1,0 +1,240 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{preambulo}
+
+\begin{document}
+\encabezado{Neuroevolución con Colonia Artificial de Abejas para pilotar una nave en un campo gravitacional de dos cuerpos}{}{Nave entre dos planetas con ABC}
+
+\begin{resumenbox}
+\textbf{Resumen.} Se entrena una red neuronal pequeña para pilotar una nave en un plano con dos planetas que la atraen. El motor
+tiene cuatro propulsores (N, S, E y O) y la opción de no encender ninguno. Los 274 pesos de la red se buscan con el algoritmo
+de Colonia Artificial de Abejas (ABC), en el que cada abeja es una nave. Primero se entrena un \emph{piloto general} con origen,
+objetivo y posición de los planetas al azar, usando la variante de ABC con tasa de modificación y escenarios que se renuevan
+(mini-batch). En 60 escenarios nuevos, el piloto general llega al objetivo en el 35\,\% de los casos. Partiendo de él, un
+\emph{especialista} entrenado para un escenario fijo resuelve un caso en el que el general se estrella (costo de 2,06 a 0,17).
+Por último, al encarecer el uso del motor en la función de costo, emerge una estrategia de vuelo planeado: el especialista
+``ahorrador'' apaga el motor durante los primeros 7\,s y lo usa en el 19\,\% del vuelo, frente al 100\,\% del ``apurado''. La
+colmena aprende así a aprovechar la gravedad sin que nadie se lo programe.
+
+\smallskip
+\textbf{Palabras clave:} neuroevolución, colonia artificial de abejas, control de vehículos, gravitación, ajuste fino.
+\end{resumenbox}
+
+%==========================================================
+\section{Introducción}
+Entrenar una red neuronal con gradiente requiere ejemplos de la respuesta correcta. Para pilotar una nave no existen: solo se
+sabe cómo terminó cada vuelo completo, si llegó, si se estrelló o cuánto tardó. La \emph{neuroevolución} resuelve este caso
+buscando directamente los pesos de la red con un algoritmo de población que solo necesita evaluar vuelos \cite{stanley}.
+
+Este trabajo usa la Colonia Artificial de Abejas (ABC) \cite{karaboga} como motor de esa búsqueda. Plantea tres preguntas: si
+una colmena puede aprender un piloto que sirva para cualquier configuración, si conviene especializarlo para un escenario concreto,
+y si la nave puede aprender a usar la gravedad en vez del motor cuando el combustible es caro.
+
+%==========================================================
+\section{El problema}
+
+\subsection{La física}
+El espacio es el cuadrado unitario, con el norte hacia $+y$. Cada planeta $p$, de parámetro gravitacional $GM_p$, atrae a la nave con
+\begin{equation}
+  \vec g_p(\vec x) = GM_p\,\frac{\vec r_p}{\left(\lVert\vec r_p\rVert^2+\varepsilon^2\right)^{3/2}},\qquad \vec r_p=\vec x_p-\vec x, \label{eq:grav}
+\end{equation}
+donde $\varepsilon=0{,}02$ suaviza la fuerza muy cerca del planeta. En cada paso, la red elige una de cinco acciones,
+$\vec u\in\{(0,0),(0,1),(0,-1),(1,0),(-1,0)\}$: apagado, N, S, E u O. Las direcciones son absolutas, así que la nave no gira. Con empuje
+$T=0{,}2$ y $\Delta t=0{,}04$\,s,
+\begin{equation}
+  \vec v_{t+1} = \vec v_t + \Big(\textstyle\sum_p \vec g_p(\vec x_t) + T\,\vec u_t\Big)\Delta t,\qquad
+  \vec x_{t+1} = \vec x_t + \vec v_{t+1}\,\Delta t. \label{eq:euler}
+\end{equation}
+El vuelo termina si la nave entra al círculo del objetivo (llega), toca un planeta o sale del mapa (choca), o si se cumplen 10\,s.
+
+\ifteorico
+El esquema \eqref{eq:euler} es el método de Euler semi-implícito, que es \emph{simpléctico} \cite{hairer}: a diferencia del Euler explícito,
+conserva casi exactamente la energía de una órbita a lo largo de muchos pasos. Sin motor, la energía mecánica específica
+\begin{equation}
+  E = \tfrac12\lVert\vec v\rVert^2 - \sum_p \frac{GM_p}{\sqrt{\lVert\vec r_p\rVert^2+\varepsilon^2}} \label{eq:energia}
+\end{equation}
+se conserva, y el motor la modifica a una tasa $T\,\vec u\cdot\vec v$. Por eso, una nave puede ganar rapidez \emph{cayendo} hacia
+un planeta sin gastar combustible, a costa de energía potencial. Esta observación es clave para la Sección~\ref{sec:gravedad}.
+\fi
+
+\paragraph{Zona de no retorno.} Lejos de $\varepsilon$, el tirón de un planeta iguala al motor a una distancia
+\begin{equation}
+  r^\star \approx \sqrt{GM_p/T}, \label{eq:rstar}
+\end{equation}
+que vale 0,11 y 0,13 para los dos planetas ($GM=0{,}0025$ y $0{,}0035$; radios 0,05 y 0,06). Dentro de ese círculo, una nave
+detenida ya no puede escapar con el motor.
+
+\begin{intuicion}[: una canica en una superficie con hoyos]
+Imagina una mesa de goma con dos pesos que la hunden. Una canica que pasa cerca se desvía hacia los hoyos, y si se acerca demasiado
+cae sin remedio: es la zona \eqref{eq:rstar}. El motor son cuatro sopladores que la empujan en direcciones fijas. Pilotar es saber
+cuándo soplar y cuándo dejar que la pendiente haga el trabajo.
+\end{intuicion}
+
+\subsection{Sensores y red neuronal}
+La nave percibe su entorno con 17 números, todos \emph{relativos a la nave}: el vector, la distancia y el ángulo al objetivo, su
+velocidad, y para cada planeta su distancia, su ángulo y su tirón gravitacional (en unidades del empuje), más la gravedad total. Los
+ángulos se miden respecto al norte y se entregan como seno y coseno, para que $359^\circ$ y $1^\circ$ queden cerca. Como todo es
+relativo, la misma red puede volar desde cualquier origen y con los planetas en cualquier lugar.
+
+La red tiene una capa oculta de 8 neuronas $\tanh$ y una \emph{conexión directa} lineal de las entradas a las salidas:
+\begin{equation}
+  \vec o = W_2\tanh(W_1\vec s+\vec b_1) + \vec b_2 + W_0\,\vec s,\qquad a = \argmax_k\, o_k. \label{eq:red}
+\end{equation}
+La conexión directa le permite aprender rápido reglas simples, del tipo ``empuja hacia el objetivo menos tu velocidad'', mientras la
+capa oculta aporta lo no lineal, como esquivar un planeta solo cuando está cerca. En total son
+$D = 17\cdot8+8+8\cdot5+5+5\cdot17=274$ pesos: cada abeja vive en un espacio de 274 dimensiones.
+
+%==========================================================
+\section{Una nave, una abeja}
+
+\paragraph{Costo de un vuelo.} El costo está escalonado para que siempre se cumpla \emph{llegar < no llegar < chocar}:
+\begin{equation}
+  c = \begin{cases}
+  \tfrac12\Big[(1-\alpha)\,\dfrac{t_{\text{llegada}}}{t_{\max}} + \alpha\,\dfrac{\text{pasos con motor}}{t_{\max}}\Big] & \text{si llega}\quad (c\in[0;\,0{,}5]),\\[8pt]
+  0{,}5 + d_{\min} & \text{si no llega},\\[2pt]
+  1{,}5 + d_{\text{choque}} & \text{si choca.}
+  \end{cases} \label{eq:costo}
+\end{equation}
+El parámetro $\alpha\in[0,1]$ reparte el premio entre \emph{llegar rápido} y \emph{gastar poco motor}. El término $d_{\min}$, lo más
+cerca que estuvo del objetivo, da una señal de progreso aun cuando ninguna nave llega.
+
+\begin{intuicion}[: notas parciales]
+Si todas las naves que fallan sacaran la misma nota, la colmena no sabría cuáles van mejor encaminadas. Es como corregir una prueba
+solo con ``bien'' o ``mal'': nadie aprende. El término $d_{\min}$ da puntaje parcial a quien estuvo cerca, y el escalonamiento
+asegura que estrellarse siempre sea peor que quedarse corto.
+\end{intuicion}
+
+\paragraph{Costo de una abeja.} Un escenario es un trío (origen, objetivo, posición de los planetas). El piloto general se evalúa
+con el promedio de $c$ en 40 escenarios al azar,
+\ifteorico
+que es una estimación por promedio muestral del costo esperado $J(\theta)=\mathbb{E}_\xi[c(\theta;\xi)]$ sobre la distribución de
+escenarios $\xi$:
+\begin{equation}
+  \hat J(\theta) = \frac{1}{K}\sum_{k=1}^{K} c(\theta;\xi_k),\qquad K = 40. \label{eq:saa}
+\end{equation}
+\else
+y el especialista con el costo de un solo vuelo en su escenario.
+\fi
+
+%==========================================================
+\section{ABC para cientos de pesos}
+ABC mantiene $SN$ soluciones candidatas $\vec x_i$, las fuentes de alimento, que aquí son vectores de pesos. Sus abejas empleadas
+prueban vecinas $\vec v_i=\vec x_i+\phi(\vec x_i-\vec x_k)$, con $\phi\sim\mathcal U(-1,1)$ y $\vec x_k$ otra fuente al azar. Las
+observadoras eligen fuentes con probabilidad proporcional a $1/(1+J)$, y las exploradoras reemplazan las fuentes estancadas. Para
+este problema se hacen tres ajustes:
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{Tasa de modificación (MR).} El ABC original cambia un solo peso por intento, lo que con 274 pesos es lentísimo. La
+variante de Akay y Karaboga \cite{akay} cambia cada peso con probabilidad $MR=0{,}2$.
+\ifteorico
+Formalmente, $v_{ij}=x_{ij}+\mathbb 1[u_{ij}<MR]\,\phi_{ij}(x_{ij}-x_{kj})$, garantizando al menos una coordenada modificada.
+\fi
+\item \textbf{Evaluación en lote.} Todas las vecinas de una fase se vuelan a la vez, como una flota de $SN\times K$ naves simuladas
+en paralelo con NumPy.
+\item \textbf{Escenarios que se renuevan.} Cada 25 ciclos se sortean 40 escenarios nuevos y se reevalúa toda la colmena, incluida
+la mejor nave guardada. Así la colmena no puede memorizar escenarios concretos.
+\ifteorico
+En términos de \eqref{eq:saa}, la muestra $\{\xi_k\}$ cambia a lo largo de la búsqueda, lo que la convierte en una aproximación
+estocástica de $J$. Es el análogo de los mini-batches del descenso de gradiente estocástico.
+\fi
+\end{enumerate}
+El piloto general usa $SN=60$ abejas y 600 ciclos.
+
+\paragraph{Especialización (ajuste fino).} Para un escenario concreto, la colmena nace \emph{alrededor} del piloto general: una
+abeja es exactamente $\theta_{\text{gen}}$ y las demás son $\theta_{\text{gen}}+\mathcal N(0,\,0{,}3^2)$. Se usan 20 abejas y 200 ciclos.
+Las exploradoras también reinician cerca de $\theta_{\text{gen}}$, porque una red totalmente al azar no tendría ninguna posibilidad.
+
+\begin{intuicion}[: estudiar con ensayos y luego preparar el examen]
+El piloto general es como un estudiante que practicó con muchos ensayos distintos: no memorizó ninguno, pero sabe resolver en
+general. El especialista es ese mismo estudiante preparando un examen concreto: parte de lo que ya sabe y afina los detalles. En
+aprendizaje automático, esto se llama \emph{fine-tuning} de un modelo pre-entrenado.
+\end{intuicion}
+
+%==========================================================
+\section{Resultados}
+
+\paragraph{Piloto general.} En 60 escenarios nuevos con todo al azar, el piloto general llega al objetivo en el 35\,\% de los casos
+y se estrella en el 58\,\%. Con los planetas en su posición por defecto, y origen y objetivo al azar, llega en el 40\,\%. Como
+referencia, de 30 naves con pesos al azar ninguna llega y 27 se estrellan. La Figura~\ref{fig:gen} muestra cuatro éxitos y cuatro
+fracasos. Los fracasos típicos son pasar demasiado cerca de un planeta, dentro de la zona \eqref{eq:rstar}, o salir del mapa por exceso de velocidad.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_generalizacion.png}
+\caption{Piloto general en escenarios de prueba nunca vistos: arriba, cuatro éxitos; abajo, cuatro fracasos. El cuadrado verde es
+el origen, el círculo amarillo el objetivo, y la línea punteada marca la zona donde la gravedad supera al motor.}
+\label{fig:gen}
+\end{figure}
+
+\paragraph{Especialista.} En el escenario de referencia (origen $(0{,}08;\,0{,}10)$, objetivo $(0{,}85;\,0{,}82)$), el piloto general
+se estrella, con costo 2,06. El especialista, partiendo de él, llega al objetivo con costo 0,17.
+
+\paragraph{¿Aprende a usar la gravedad?}\label{sec:gravedad} Se entrenan dos especialistas para ese mismo escenario, con el mismo punto de partida y
+distinto precio del combustible: uno ``apurado'' ($\alpha=0{,}05$) y uno ``ahorrador'' ($\alpha=0{,}95$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_gravedad.png}
+\caption{Dos especialistas en el mismo escenario. (a) Rutas; los puntos naranjos marcan los pasos con motor. (b, c) Secuencia de
+acciones en el tiempo. El ahorrador vuela con el motor apagado los primeros 7\,s y solo corrige al final.}
+\label{fig:grav}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Especialista & $\alpha$ & Tiempo de llegada & Pasos con motor & Motor encendido\\
+\midrule
+Apurado & 0,05 & 3,5 s & 87 de 87 & 100\,\%\\
+Ahorrador & 0,95 & 8,6 s & 41 de 216 & 19\,\%\\
+\bottomrule
+\end{tabular}
+\caption{El mismo algoritmo y la misma red producen estrategias opuestas según el precio del combustible.}
+\label{tab:alfa}
+\end{table}
+
+%==========================================================
+\section{Discusión}
+
+\paragraph{La gravedad como recurso.} El ahorrador no recibió ninguna instrucción sobre la gravedad: solo un costo que hacía caro
+encender el motor. Su solución es dejarse caer hacia la zona entre los planetas, ganando rapidez gratis, y usar el motor solo para
+corregir al final (Figura~\ref{fig:grav}). Tarda más del doble, pero gasta menos de la mitad de los pasos con motor.
+\ifteorico
+En términos de \eqref{eq:energia}, la nave convierte energía potencial en cinética durante la caída, y el motor solo aporta el trabajo
+$\int T\,\vec u\cdot\vec v\,dt$ necesario para ajustar la llegada. La gravedad hace casi todo el trabajo.
+\fi
+
+\begin{intuicion}[: la honda gravitacional]
+Las sondas espaciales como las Voyager no llevaron combustible para todo su viaje: pasaron cerca de planetas y usaron su gravedad para
+cambiar de rumbo y ganar velocidad. Un ciclista hace lo mismo a pequeña escala: deja de pedalear en la bajada y aprovecha el impulso
+para la subida siguiente. El especialista ahorrador descubrió esa idea por su cuenta.
+\end{intuicion}
+
+\paragraph{Generalizar es más difícil que especializarse.} Un piloto que sirva para cualquier origen, objetivo y posición de los
+planetas debe aprender reglas generales con solo 274 pesos y una acción discreta. Un 35\,\% de llegada está lejos de ser perfecto,
+pero el piloto general cumple su función como punto de partida: el especialista resuelve en pocos ciclos un escenario en el que el
+general fallaba.
+
+\paragraph{Limitaciones.} El entrenamiento general es costoso: cerca de 25 minutos en Colab, y su curva de costo no había convergido
+al terminar. Los porcentajes provienen de una semilla y de 60 escenarios, con un margen de unos $\pm12$ puntos al 95\,\% de confianza.
+La comparación de la Tabla~\ref{tab:alfa} corresponde a un solo escenario: que la gravedad ayude depende de que exista una ruta
+que pueda recorrer casi sola.
+
+%==========================================================
+\section{Conclusiones}
+ABC entrenó, sin gradientes ni ejemplos, una red de 274 pesos capaz de pilotar una nave en un campo gravitacional de dos cuerpos.
+Tres ideas hacen viable el problema: la variante MR para alta dimensión, la renovación de escenarios para no memorizar y el ajuste
+fino a partir de un piloto general. El resultado más llamativo es conceptual: el comportamiento lo define la función de costo. Al
+encarecer el combustible, apareció una estrategia de vuelo planeado que aprovecha la gravedad, la misma idea de las asistencias
+gravitacionales reales. Como trabajo futuro se propone entrenar el piloto general por más ciclos, permitir propulsores simultáneos
+con salidas continuas y comparar con otros algoritmos de neuroevolución con el mismo presupuesto.
+
+\paragraph{Código y simulador.} El notebook y un simulador web, donde se arrastran planetas, origen y objetivo y se ajusta el precio
+del combustible, están en \url{https://github.com/SebaSRomanH/sistemas-bio-inspirados}, carpeta \texttt{nave-gravedad-abc}.
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{akay} B.~Akay y D.~Karaboga. A modified Artificial Bee Colony algorithm for real-parameter optimization. \emph{Information Sciences}, 192:120--142, 2012.
+\ifteorico \bibitem{hairer} E.~Hairer, C.~Lubich y G.~Wanner. Geometric numerical integration illustrated by the Störmer--Verlet method. \emph{Acta Numerica}, 12:399--450, 2003.\fi
+\bibitem{karaboga} D.~Karaboga. \emph{An idea based on honey bee swarm for numerical optimization}. Technical Report TR06, Erciyes University, 2005.
+\bibitem{stanley} K.~O. Stanley, J.~Clune, J.~Lehman y R.~Miikkulainen. Designing neural networks through neuroevolution. \emph{Nature Machine Intelligence}, 1:24--35, 2019.
+\end{thebibliography}
+\end{document}
