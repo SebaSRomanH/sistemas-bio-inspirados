@@ -8,7 +8,9 @@ Se graban tus cinco vocales **desde el mismo Colab** (micrófono del navegador) 
 
 **Informe** (dos versiones, con recuadros de intuición y analogías):
 - [Versión conceptual](Informe_voz_AG_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
-- [Versión teórica](Informe_voz_AG_teorico.pdf): suma los polos de los resonadores, la identificabilidad de los parámetros y la comparación formal con LPC.
+- [Versión teórica](Informe_voz_AG_teorico.pdf): suma los polos de los resonadores, la identificabilidad de los parámetros, la comparación formal con LPC, la normalización del ruido de fricción y cómo evitar clics con filtros que cambian en el tiempo.
+
+Ambas versiones incluyen la sección "De vocales a frases": la rama paralela de fricción, la estructura de las oclusivas y la coarticulación.
 
 El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la versión teórica: `pdflatex "\def\TEORICO{}\input{informe_voz}"`.
 
@@ -21,7 +23,7 @@ El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la ver
 5. **Algoritmo genético** con evolución en vivo por vocal.
 6. **Resultados:** escuchar original frente a sintético, espectros, triángulo vocálico.
 7. **AG frente a ABC** con el mismo presupuesto.
-8. **Tu voz sintética diciendo "a-e-i-o-u"**, con formantes que se deslizan y vibrato, descargable en WAV.
+8. **De vocales a frases:** rama paralela de ruido de fricción (como el sintetizador de Klatt) y amplitudes AV, AF y AH con transiciones rápidas para fricativas ("s", "f", "j") y oclusivas ("p", "t", "k"). `sintetizar_secuencia` acepta texto en español, aplica las reglas de la ortografía (c/z/qu, g/j/gu, ll, ch, rr, "h" muda) y usa las tildes como acento. Tus vocales cantadas y las frases de `FRASES` se descargan en WAV.
 9. **Validación** con una voz de parámetros conocidos.
 
 ## Resultados de la ejecución guardada (voz de ejemplo)
