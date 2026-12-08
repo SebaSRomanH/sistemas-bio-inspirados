@@ -5,6 +5,8 @@ Una nave tiene que llegar a un objetivo esquivando la gravedad de dos planetas. 
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/nave-gravedad-abc/ABC_nave_gravedad.ipynb)
 
+**Simulador web (también en el celular):** [`simulador.html`](simulador.html). Puedes arrastrar planetas, origen y objetivo, ajustar el peso del combustible y ver a la colmena especializarse en tiempo real.
+
 ## Contenido
 
 1. **El problema:** física con gravedad newtoniana, 17 sensores relativos a la nave, una red 17-8-5 con conexión directa y salida argmax, y la acción "apagado".

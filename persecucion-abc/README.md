@@ -11,6 +11,8 @@ Las presas giran más cerrado que el perseguidor, y el perseguidor es más rápi
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/persecucion-abc/ABC_persecucion.ipynb)
 
+**Simulador web (también en el celular):** [`simulador.html`](simulador.html). Puedes jugar como presa con el teclado o, en el celular, con un joystick táctil y un botón de sprint.
+
 **Informe** (dos versiones, 7 páginas cada una, con recuadros de intuición y analogías):
 - [Versión conceptual](Informe_persecucion_ABC_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
 - [Versión teórica](Informe_persecucion_ABC_teorico.pdf): la formulación matemática completa, con dinámica, intercepción, modelos de presa, ABC, neuroevolución y control predictivo.

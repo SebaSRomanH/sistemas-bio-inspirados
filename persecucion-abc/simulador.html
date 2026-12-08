@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persecución con colonia de abejas: conejo, ciervo y tú</title>
+<meta name="claude:search" content="Juego y simulador de persecución: un perseguidor con inercia caza a un conejo que quiebra, a un ciervo que salta y se cansa, o al usuario con teclado o joystick táctil. Compara una red entrenada con colonia artificial de abejas, ABC en vivo como control predictivo y persecución directa, con marcador de capturas.">
+<style>
+  body { margin:0; background:#191919; color:#efefef; font-family: Inter, system-ui, -apple-system, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:14px; }
+  h1 { font-size:19px; margin:4px 0 4px; }
+  .sub { color:#9c9c9c; margin:0 0 12px; line-height:1.45; font-size:14px; }
+  .nota { color:#9c9c9c; font-size:12.5px; line-height:1.45; margin-top:12px; }
+  a { color:#338ced; }
+  /* El simulador se adapta al ancho de la pantalla */
+  #simCaza { max-width:100% !important; padding:10px !important; }
+  #simCaza canvas.mundo { width:min(100%, 560px) !important; height:auto !important; aspect-ratio:1/1; }
+  #simCaza button { padding:9px 12px !important; font-size:14px; }
+  #simCaza input[type=number] { font-size:14px; width:64px !important; }
+  @media (max-width: 640px) { #simCaza > div { gap:10px !important; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Persecución con colonia de abejas: conejo, ciervo y tú</h1>
+<p class="sub">Un perseguidor con inercia controla su rapidez y su ángulo respecto al eje X. Elige la presa (un conejo que quiebra, un ciervo que salta y se cansa, o tú) y el perseguidor: la red entrenada con ABC, el ABC en vivo o la persecución directa.</p>
+<div id="simCaza" tabindex="0" style="font-family: Inter, system-ui, sans-serif; color:#efefef; background:#191919; padding:14px; border-radius:10px; max-width:980px; outline:none;">
+  <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start;">
+    <div style="flex:none; width:min(100%,560px);"><canvas class="campo" width="560" height="560" style="width:100%; height:auto; aspect-ratio:1/1; display:block; border-radius:8px; background:#141a15; touch-action:none;"></canvas><div class="ctrl-tactil" style="display:none; margin-top:8px; gap:8px; align-items:center;"><button class="b-sprint" style="flex:1; background:#00a888; color:#191919; font-weight:700; border:0; border-radius:8px; padding:14px; font-size:16px; touch-action:none; user-select:none; -webkit-user-select:none;">Sprint (mantener)</button><span style="flex:2; color:#9c9c9c; font-size:12px;">Arrastra el dedo sobre el campo para correr en esa dirección.</span></div></div>
+    <div style="flex:1; min-width:280px; font-size:13px; line-height:1.5;">
+      <div style="font-size:16px; font-weight:700; margin-bottom:6px;">Persecución con colonia de abejas</div>
+      <div style="color:#9c9c9c; margin-bottom:4px;">Presa</div>
+      <div class="g-presa" style="display:flex; margin-bottom:8px;">
+        <button data-v="conejo">Conejo</button><button data-v="ciervo">Ciervo</button><button data-v="humano">Tú</button>
+      </div>
+      <div style="color:#9c9c9c; margin-bottom:4px;">Perseguidor</div>
+      <div class="g-ctrl" style="display:flex; margin-bottom:8px;">
+        <button data-v="red">Red entrenada</button><button data-v="vivo">ABC en vivo</button><button data-v="directo">Directo</button>
+      </div>
+      <div class="ayuda" style="color:#9c9c9c; font-size:12px; min-height:34px; margin-bottom:6px;"></div>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button class="b-nueva" style="background:#338ced; color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer;">Nueva ronda</button>
+        <button class="b-pausa" style="background:#2c2c2c; color:#efefef; border:0; border-radius:6px; padding:6px 12px; cursor:pointer;">Pausar</button>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;">
+        <tr><td style="color:#9c9c9c;">Tiempo</td><td class="s-t" style="text-align:right;"></td></tr>
+        <tr><td style="color:#9c9c9c;">Rapidez del perseguidor</td><td class="s-v" style="text-align:right;"></td></tr>
+        <tr><td style="color:#9c9c9c;">Ángulo respecto al eje X</td><td class="s-ang" style="text-align:right;"></td></tr>
+        <tr><td style="color:#9c9c9c;">Velocidad (vx, vy)</td><td class="s-vxy" style="text-align:right;"></td></tr>
+        <tr><td style="color:#9c9c9c;">Distancia a la presa</td><td class="s-d" style="text-align:right;"></td></tr>
+        <tr class="f-energia"><td style="color:#9c9c9c;">Tu energía (sprint)</td><td style="text-align:right;"><span class="s-e" style="display:inline-block; height:8px; background:#00a888; border-radius:4px;"></span></td></tr>
+      </table>
+      <div style="margin-top:10px; color:#9c9c9c;">Marcador</div>
+      <table class="marcador" style="width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12px;"></table>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const C = {"arbustos": [[0.3, 0.3, 0.06], [0.55, 0.62, 0.07], [0.75, 0.3, 0.05], [0.25, 0.72, 0.05], [0.5, 0.15, 0.04], [0.82, 0.62, 0.045]], "cueva": [0.9, 0.88], "rCueva": 0.04, "dt": 0.04, "tMax": 15.0, "tMaxH": 20.0, "rCaptura": 0.035, "borde": 0.02, "vMax": 0.36, "aMax": 0.9, "wMax": 2.2, "vConejo": 0.3, "aConejo": 2.5, "wConejo": 8.0, "rQuiebre": 0.12, "angQMin": 1.2217304763960306, "angQMax": 1.7453292519943295, "tQMin": 0.2, "tQMax": 0.4, "espQMin": 0.3, "espQMax": 0.7, "vCiervo": 0.33, "aCiervo": 1.8, "wCiervo": 5.0, "vSalto": 0.7, "tSalto": 0.45, "esperaMin": 0.3, "esperaMax": 0.8, "ttcSalto": 0.8, "rPanico": 0.12, "costoSalto": 0.35, "recup": 0.06, "margenPared": 0.25, "ruidoSalto": 0.2617993877991494, "vHumano": 0.28, "vSprintH": 0.48, "energiaH": 1.2, "recargaH": 0.4, "nIn": 15, "nH": 8, "nOut": 2, "theta": [4.0, 4.0, 0.5639322687072135, -3.063673958075377, 1.5911915109771493, -4.0, 3.2288019725768367, -0.8856528937409966, -0.7155743911834401, -2.4877874510794156, 0.2237348429204411, -1.4578291763515814, 1.4501578063410685, -4.0, -0.8353165948406935, 2.8931268253708544, 1.4835621149976692, 0.8326647645362583, 0.25293097387926, 1.627045526388058, 1.252167804996382, 1.4922105705025466, 0.26281958028569385, 0.09794378711856977, 1.7051633684262355, -0.2601149351948611, 0.41808329215886914, 0.39212882050775244, 2.5311989614176467, -1.1815734227160322, -0.26200621195591856, 0.16035207687095698, -3.6423828362332715, 0.4512161878280736, 3.0955926704721772, 3.2402679620649555, 2.923239312964193, -0.5601368583278412, -2.2014391593653775, -1.3326073123688698, -0.9208320909052506, -3.079085133463451, 1.8007531906963348, 0.01165637739279246, -0.43335007552691984, 0.6457894901570741, -0.1901794056630548, -2.80525031129727, 4.0, -0.6728568941579758, 3.7862569751782678, 2.6027694462237743, 0.7770029437675973, 2.604931759552815, -1.1663870635407396, -2.4119050366085535, -2.5812188046290383, -2.7670428534272355, -0.3227363856008343, 3.3120226593701805, -4.0, 1.2690193849752558, -2.8277480229682195, -0.031246735398515413, -2.466331933812667, -4.0, 0.011293768953451883, 0.7481097217247616, -3.769265219005319, -1.4140110174923668, -0.9864156425486681, 4.0, -0.7472541492650928, -0.20133616908913932, -2.3834633568578742, 4.0, 3.7848804743378004, 1.463791198232658, 1.0086748022246783, -0.23134049150858926, 0.4230863322336662, -0.408114413574017, 3.9228774456256663, 0.7358390608103352, 2.3930708478165457, -4.0, -0.259991236890059, -1.7632982415551426, -0.15059589899982861, -0.8252503524581882, 2.1209172911487126, 4.0, -2.3853011340421313, -4.0, -1.7807192950895891, -2.7909877010570727, 4.0, 2.3152328941838705, 0.18650905107375926, -3.5712277160522508, 2.215017601910702, 0.3459420148094048, 2.3593661349103145, -4.0, -3.1072011478289285, -2.350379650218617, -2.335788521929313, -4.0, -1.3123009788027147, -3.8956027040938808, -0.682513509445386, 0.5631061407508641, 2.86988074440891, 1.549181246167369, -2.4298873145035342, -2.440549149521049, -1.0616269580425786, -0.9270147379064756, 4.0, -1.3368662130519198, 0.40409789380912936, 1.5566605375551277, -4.0, 3.0883505712878825, -3.4252596937953155, 3.808907705095969, -4.0, 1.4992652291327306, 0.005155106191668742, -0.24254919882450557, 0.015056466759019504, 0.04905558516492671, -0.052044741888910756, -0.07564809010981596, 0.02006794217454612, -0.08603185185236797, -1.2044925246599956, 3.3984002652098297, -4.0, 4.0, -4.0, -2.5860489765883288, 2.9753486991588445, 1.7002797137566381, 0.11906449239332947, 3.2951903738119315], "vivo": {"H": 15, "cada": 5, "SN": 10, "ciclos": 5, "limit": 6, "tau": 0.5}};
+  const root = document.getElementById('simCaza');
+  const cv = root.querySelector('.campo'), ctx = cv.getContext('2d'), W = cv.width;
+  const px = (x) => x * W, py = (y) => (1 - y) * W;
+  const ARB = C.arbustos, CUEVA = C.cueva;
+  const clip = (v, a, b) => Math.max(a, Math.min(b, v));
+  const norm = (x, y) => Math.hypot(x, y) + 1e-9;
+  const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+
+  function empujarFuera(p) {
+    for (const [cx, cy, r] of ARB) {
+      const dx = p[0] - cx, dy = p[1] - cy, n = norm(dx, dy);
+      if (n < r) { p[0] = cx + dx / n * r; p[1] = cy + dy / n * r; }
+    }
+    p[0] = clip(p[0], C.borde, 1 - C.borde); p[1] = clip(p[1], C.borde, 1 - C.borde);
+    return p;
+  }
+  function arbustoCercano(x, y) {
+    let best = 9, rel = [0, 0];
+    for (const [cx, cy, r] of ARB) { const d = norm(cx - x, cy - y) - r; if (d < best) { best = d; rel = [cx - x, cy - y]; } }
+    return [rel, best];
+  }
+
+  // ---------- Perseguidor: rapidez y ángulo con aceleración y giro máximos ----------
+  function girar(s, rapObj, angObj, aMax, wMax) {   // inercia: rapidez y ángulo cambian con límites
+    s.rap += clip(rapObj - s.rap, -aMax * C.dt, aMax * C.dt);
+    s.rumbo += clip(wrap(angObj - s.rumbo), -wMax * C.dt, wMax * C.dt);
+    s.vx = s.rap * Math.cos(s.rumbo); s.vy = s.rap * Math.sin(s.rumbo);
+  }
+  function moverPerseguidor(s, rapObj, angObj) {
+    girar(s, rapObj, angObj, C.aMax, C.wMax);
+    const p = empujarFuera([s.x + s.vx * C.dt, s.y + s.vy * C.dt]); s.x = p[0]; s.y = p[1];
+  }
+
+  // ---------- Red entrenada ----------
+  const nI = C.nIn, nH = C.nH, nO = C.nOut, th = C.theta, hbuf = new Float64Array(nH), xin = new Float64Array(nI);
+  function controlRed(per, pr) {
+    const rx = pr.x - per.x, ry = pr.y - per.y, d = norm(rx, ry), [rb, gb] = arbustoCercano(per.x, per.y);
+    const s = [2 * rx, 2 * ry, d, 2.5 * pr.vx, 2.5 * pr.vy, pr.aire ? 1 : 0, 2.5 * per.vx, 2.5 * per.vy,
+               CUEVA[0] - per.x, CUEVA[1] - per.y, 3 * rb[0], 3 * rb[1], 5 * gb, presa === 'conejo' ? 1 : 0,
+               presa === 'ciervo' ? pr.energia : 1];
+    for (let i = 0; i < nI; i++) xin[i] = s[i];
+    const o1 = nH * nI, o2 = o1 + nH, o3 = o2 + nO * nH, o = [0, 0];
+    for (let j = 0; j < nH; j++) { let a = th[o1 + j]; for (let i = 0; i < nI; i++) a += th[j * nI + i] * xin[i]; hbuf[j] = Math.tanh(a); }
+    for (let k = 0; k < nO; k++) { let a = th[o3 + k]; for (let j = 0; j < nH; j++) a += th[o2 + k * nH + j] * hbuf[j]; o[k] = a; }
+    const rumbo = Math.atan2(ry, rx);
+    return [C.vMax / (1 + Math.exp(-o[1])), rumbo + (Math.PI / 2) * Math.tanh(o[0])];
+  }
+
+  // ---------- ABC en vivo: cada abeja = (rapidez, ángulo de anticipación) ----------
+  const V = C.vivo; let X = [], F = [], trial = [], plan = [C.vMax, 0], vqs = [0, 0], abanico = [];
+  const lb = [0, -Math.PI / 2], ub = [C.vMax, Math.PI / 2];
+  const nuevaAbeja = () => [rnd(lb[0], ub[0]), rnd(lb[1], ub[1])];
+  function costoPlan(b, per, pr, grabar) {
+    const s = { x: per.x, y: per.y, rap: per.rap, rumbo: per.rumbo, vx: 0, vy: 0 }; let suma = 0, qx = pr.x, qy = pr.y;
+    const tray = grabar ? [[s.x, s.y]] : null;
+    for (let t = 1; t <= V.H; t++) {
+      moverPerseguidor(s, b[0], Math.atan2(qy - s.y, qx - s.x) + b[1]);
+      qx = clip(pr.x + vqs[0] * C.dt * t, C.borde, 1 - C.borde); qy = clip(pr.y + vqs[1] * C.dt * t, C.borde, 1 - C.borde);
+      suma += norm(qx - s.x, qy - s.y); if (grabar) tray.push([s.x, s.y]);
+    }
+    return grabar ? tray : suma / V.H;
+  }
+  function decidirVivo(per, pr) {
+    if (!X.length) for (let i = 0; i < V.SN; i++) { X.push(nuevaAbeja()); trial.push(0); }
+    F = X.map((b) => costoPlan(b, per, pr));
+    const intentar = (i) => {
+      let k = Math.floor(Math.random() * (V.SN - 1)); if (k >= i) k++;
+      const j = Math.random() < 0.5 ? 0 : 1, v = X[i].slice();
+      v[j] = clip(X[i][j] + rnd(-1, 1) * (X[i][j] - X[k][j]), lb[j], ub[j]);
+      const fv = costoPlan(v, per, pr);
+      if (fv < F[i]) { X[i] = v; F[i] = fv; trial[i] = 0; } else trial[i]++;
+    };
+    for (let c = 0; c < V.ciclos; c++) {
+      for (let i = 0; i < V.SN; i++) intentar(i);                                       // empleadas
+      const fit = F.map((f) => 1 / (1 + f)), tot = fit.reduce((a, b) => a + b, 0);
+      for (let n = 0; n < V.SN; n++) { let u = Math.random() * tot, i = 0;              // observadoras
+        while (u > fit[i] && i < V.SN - 1) { u -= fit[i]; i++; } intentar(i); }
+      let im = 0; for (let i = 1; i < V.SN; i++) if (trial[i] > trial[im]) im = i;         // exploradora
+      if (trial[im] > V.limit) { X[im] = nuevaAbeja(); F[im] = costoPlan(X[im], per, pr); trial[im] = 0; }
+    }
+    const ib = F.indexOf(Math.min(...F)); plan = X[ib].slice();
+    abanico = X.map((b, i) => ({ tray: costoPlan(b, per, pr, true), mejor: i === ib }));
+  }
+
+  // ---------- Presas ----------
+  const teclas = {}, joy = { activo: false, x0: 0, y0: 0, x: 0, y: 0, dx: 0, dy: 0 };
+  const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  function moverPresa(pr, per) {
+    const rx = pr.x - per.x, ry = pr.y - per.y, d = norm(rx, ry), ux0 = rx / d, uy0 = ry / d;
+    const vqx = pr.rap * Math.cos(pr.rumbo), vqy = pr.rap * Math.sin(pr.rumbo);
+    const acerca = (per.vx - vqx) * ux0 + (per.vy - vqy) * uy0;
+    let ang = null, vObj = 0, aMax = 0, wMax = 0;
+    if (presa === 'conejo') {
+      pr.tQ -= C.dt; pr.espQ -= C.dt;
+      if (pr.tQ <= 0 && pr.espQ <= 0 && d < C.rQuiebre && acerca > 0) {          // quiebre brusco
+        let lado = Math.sign(per.vx * ry - per.vy * rx) || 1;
+        const q = rot(Math.cos(pr.rumbo), Math.sin(pr.rumbo), lado * rnd(C.angQMin, C.angQMax));
+        pr.dirQ = q; pr.tQ = rnd(C.tQMin, C.tQMax); pr.espQ = pr.tQ + rnd(C.espQMin, C.espQMax);
+      }
+      ang = pr.tQ > 0 ? Math.atan2(pr.dirQ[1], pr.dirQ[0]) : Math.atan2(CUEVA[1] - pr.y, CUEVA[0] - pr.x);
+      vObj = C.vConejo; aMax = C.aConejo; wMax = C.wConejo;
+    } else if (presa === 'ciervo') {
+      pr.tAire -= C.dt; pr.espera -= C.dt;
+      if (pr.aire && pr.tAire <= 0) { pr.aire = false; pr.rap = C.vSalto * 0.6; }
+      if (!pr.aire) pr.energia = Math.min(1, pr.energia + C.recup * C.dt);
+      const ttc = d / Math.max(acerca, 1e-3);
+      if (!pr.aire && pr.espera <= 0 && pr.energia >= C.costoSalto && (ttc < C.ttcSalto || d < C.rPanico)) {
+        let mejor = null, best = -Infinity;                                       // salto hacia el espacio abierto
+        for (let k = 0; k < 9; k++) {
+          const off = (-90 + 22.5 * k) * Math.PI / 180, [cx, cy] = rot(ux0, uy0, off);
+          const lx = pr.x + C.vSalto * C.tSalto * cx, ly = pr.y + C.vSalto * C.tSalto * cy;
+          const libre = Math.min(lx, 1 - lx, ly, 1 - ly);
+          const pts = 2 * Math.min(libre, C.margenPared) + norm(lx - (per.x + per.vx * C.tSalto), ly - (per.y + per.vy * C.tSalto));
+          if (pts > best) { best = pts; mejor = [cx, cy]; }
+        }
+        const [sx, sy] = rot(mejor[0], mejor[1], rnd(-C.ruidoSalto, C.ruidoSalto));
+        pr.vsx = C.vSalto * sx; pr.vsy = C.vSalto * sy; pr.aire = true; pr.tAire = C.tSalto;
+        pr.energia -= C.costoSalto; pr.espera = C.tSalto + rnd(C.esperaMin, C.esperaMax);
+      }
+      pr.angD += 1.2 * gauss() * C.dt;
+      const m = C.margenPared;
+      const pwx = clip((m - pr.x) / m, 0, 1) - clip((pr.x - (1 - m)) / m, 0, 1);
+      const pwy = clip((m - pr.y) / m, 0, 1) - clip((pr.y - (1 - m)) / m, 0, 1);
+      const dx = ux0 + 0.6 * Math.cos(pr.angD) + 2 * pwx, dy = uy0 + 0.6 * Math.sin(pr.angD) + 2 * pwy;
+      ang = Math.atan2(dy, dx); vObj = C.vCiervo * (0.8 + 0.2 * pr.energia); aMax = C.aCiervo; wMax = C.wCiervo;
+    }
+    if (presa === 'humano') {
+      let dx = (teclas.ArrowRight || teclas.d ? 1 : 0) - (teclas.ArrowLeft || teclas.a ? 1 : 0);
+      let dy = (teclas.ArrowUp || teclas.w ? 1 : 0) - (teclas.ArrowDown || teclas.s ? 1 : 0);
+      if (joy.activo && Math.hypot(joy.dx, joy.dy) > 0.15) { dx = joy.dx; dy = joy.dy; }   // joystick táctil
+      const n = Math.hypot(dx, dy), sprint = teclas.Shift && pr.energia > 0 && n > 0;
+      pr.energia = clip(pr.energia + (sprint ? -C.dt : C.recargaH * C.dt), 0, C.energiaH);
+      const v = sprint ? C.vSprintH : C.vHumano;
+      pr.vx = n ? v * dx / n : 0; pr.vy = n ? v * dy / n : 0;
+    } else if (pr.aire) { pr.vx = pr.vsx; pr.vy = pr.vsy; pr.rumbo = Math.atan2(pr.vsy, pr.vsx); }
+    else { const s2 = { rap: pr.rap, rumbo: pr.rumbo }; girar(s2, vObj, ang, aMax, wMax);
+      pr.rap = s2.rap; pr.rumbo = s2.rumbo; pr.vx = s2.vx; pr.vy = s2.vy; }
+    pr.x += pr.vx * C.dt; pr.y += pr.vy * C.dt;
+    if (pr.aire) { pr.x = clip(pr.x, C.borde, 1 - C.borde); pr.y = clip(pr.y, C.borde, 1 - C.borde); }
+    else { const p = empujarFuera([pr.x, pr.y]); pr.x = p[0]; pr.y = p[1]; }
+  }
+
+  // ---------- Ronda ----------
+  let presa = 'conejo', ctrl = 'red', per, pr, t, fin = null, pausa = false, rastroP = [], rastroQ = [], pasoN = 0, finT = 0;
+  const marcador = {};
+  const libre = (q) => ARB.every(([cx, cy, r]) => norm(cx - q[0], cy - q[1]) > r + 0.03);
+  function nuevaRonda() {
+    let a, b;
+    for (;;) {
+      a = [rnd(0.08, 0.92), rnd(0.08, 0.92)]; b = [rnd(0.08, 0.92), rnd(0.08, 0.92)];
+      const d = norm(a[0] - b[0], a[1] - b[1]);
+      if (!libre(a) || !libre(b) || d < 0.3 || d > 0.55) continue;
+      if (presa === 'conejo' && norm(b[0] - CUEVA[0], b[1] - CUEVA[1]) < 0.4) continue;
+      break;
+    }
+    per = { x: a[0], y: a[1], rap: 0, rumbo: rnd(-Math.PI, Math.PI), vx: 0, vy: 0 };
+    pr = { x: b[0], y: b[1], vx: 0, vy: 0, rap: 0, rumbo: rnd(-Math.PI, Math.PI), tQ: 0, espQ: 0, dirQ: [1, 0],
+           aire: false, tAire: 0, espera: 0, vsx: 0, vsy: 0, angD: rnd(-Math.PI, Math.PI),
+           energia: presa === 'humano' ? C.energiaH : 1 };
+    t = 0; fin = null; rastroP = []; rastroQ = []; pasoN = 0; X = []; trial = []; abanico = []; vqs = [0, 0];
+    root.focus({ preventScroll: true });
+  }
+  function terminar(r) {
+    fin = r; finT = performance.now();
+    const k = `${presa}|${ctrl}`; marcador[k] = marcador[k] || { cap: 0, esc: 0, ts: [] };
+    if (r.tipo === 'captura') { marcador[k].cap++; marcador[k].ts.push(t); } else marcador[k].esc++;
+    pintarMarcador();
+  }
+  function paso() {
+    if (fin) return;
+    let rapObj, angObj;
+    if (ctrl === 'red') [rapObj, angObj] = controlRed(per, pr);
+    else if (ctrl === 'vivo') { if (pasoN % V.cada === 0) decidirVivo(per, pr);
+      rapObj = plan[0]; angObj = Math.atan2(pr.y - per.y, pr.x - per.x) + plan[1]; }
+    else { rapObj = C.vMax; angObj = Math.atan2(pr.y - per.y, pr.x - per.x); }
+    const antes = { x: per.x, y: per.y, vx: per.vx, vy: per.vy };   // la presa reacciona al estado previo, como en Python
+    moverPerseguidor(per, rapObj, angObj);
+    moverPresa(pr, antes);
+    vqs[0] += (pr.vx - vqs[0]) * C.dt / V.tau; vqs[1] += (pr.vy - vqs[1]) * C.dt / V.tau;
+    t += C.dt; pasoN++;
+    rastroP.push([per.x, per.y]); rastroQ.push([pr.x, pr.y]);
+    if (rastroP.length > 150) { rastroP.shift(); rastroQ.shift(); }
+    const d = norm(pr.x - per.x, pr.y - per.y);
+    if (d < C.rCaptura && !pr.aire) terminar({ tipo: 'captura', txt: `Capturado en ${t.toFixed(1)} s` });
+    else if (presa === 'conejo' && norm(pr.x - CUEVA[0], pr.y - CUEVA[1]) < C.rCueva) terminar({ tipo: 'escape', txt: 'El conejo llegó a su cueva' });
+    else if (t >= (presa === 'humano' ? C.tMaxH : C.tMax)) terminar({ tipo: 'escape', txt: presa === 'humano' ? '¡Sobreviviste!' : 'La presa escapó' });
+  }
+
+  // ---------- Dibujo ----------
+  function linea(tr, color, w) { if (tr.length < 2) return; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+    tr.forEach((p, i) => (i ? ctx.lineTo(px(p[0]), py(p[1])) : ctx.moveTo(px(p[0]), py(p[1])))); ctx.stroke(); }
+  function dibujar() {
+    ctx.fillStyle = '#141a15'; ctx.fillRect(0, 0, W, W);
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 10; i++) { ctx.beginPath(); ctx.moveTo(i * W / 10, 0); ctx.lineTo(i * W / 10, W); ctx.moveTo(0, i * W / 10); ctx.lineTo(W, i * W / 10); ctx.stroke(); }
+    // cueva
+    ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#8a6d3b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px(CUEVA[0]), py(CUEVA[1]), C.rCueva * W, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9c9c9c'; ctx.font = '11px sans-serif'; ctx.fillText('cueva', px(CUEVA[0]) - 15, py(CUEVA[1]) + C.rCueva * W + 13);
+    // arbustos
+    for (const [cx, cy, r] of ARB) {
+      const g = ctx.createRadialGradient(px(cx) - 4, py(cy) - 4, 2, px(cx), py(cy), r * W);
+      g.addColorStop(0, '#3f7a3a'); g.addColorStop(1, '#1f4a22'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), r * W, 0, 7); ctx.fill();
+    }
+    // abanico del ABC en vivo
+    if (ctrl === 'vivo') abanico.forEach((a) => { if (!a.mejor) linea(a.tray, 'rgba(210,142,5,0.35)', 1); });
+    if (ctrl === 'vivo') abanico.forEach((a) => { if (a.mejor) linea(a.tray, '#d28e05', 2); });
+    linea(rastroQ, 'rgba(239,239,239,0.25)', 1.5); linea(rastroP, 'rgba(235,98,99,0.35)', 1.5);
+    // presa
+    const colP = presa === 'conejo' ? '#e8e2d6' : presa === 'ciervo' ? '#c08a4a' : '#338ced';
+    const rP = presa === 'ciervo' ? 9 : 7;
+    if (pr.aire) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(px(pr.x) + 6, py(pr.y) + 8, rP, rP * 0.5, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = colP; ctx.beginPath(); ctx.arc(px(pr.x), py(pr.y) - (pr.aire ? 6 : 0), rP * (pr.aire ? 1.25 : 1), 0, 7); ctx.fill();
+    if (presa === 'conejo' && pr.tQ > 0) { ctx.strokeStyle = '#d28e05'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px(pr.x), py(pr.y), 11, 0, 7); ctx.stroke(); }
+    if (presa === 'conejo') { ctx.fillStyle = colP; ctx.fillRect(px(pr.x) - 4, py(pr.y) - 14, 2.5, 8); ctx.fillRect(px(pr.x) + 1.5, py(pr.y) - 14, 2.5, 8); }
+    if (presa === 'ciervo') { ctx.strokeStyle = colP; ctx.lineWidth = 2; ctx.beginPath();
+      const oy = pr.aire ? 6 : 0; ctx.moveTo(px(pr.x) - 4, py(pr.y) - 8 - oy); ctx.lineTo(px(pr.x) - 8, py(pr.y) - 17 - oy);
+      ctx.moveTo(px(pr.x) + 4, py(pr.y) - 8 - oy); ctx.lineTo(px(pr.x) + 8, py(pr.y) - 17 - oy); ctx.stroke(); }
+    // perseguidor: triángulo orientado según su ángulo respecto al eje X
+    ctx.save(); ctx.translate(px(per.x), py(per.y)); ctx.rotate(-per.rumbo);
+    ctx.fillStyle = '#eb6263'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, 7); ctx.lineTo(-8, -7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(235,98,99,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px(per.x), py(per.y), C.rCaptura * W, 0, 7); ctx.stroke();
+    // eje de referencia
+    ctx.strokeStyle = '#555'; ctx.fillStyle = '#777'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14, W - 14); ctx.lineTo(54, W - 14); ctx.stroke();
+    ctx.font = '11px sans-serif'; ctx.fillText('eje X', 18, W - 20);
+    if (joy.activo) { ctx.strokeStyle = 'rgba(239,239,239,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 40, 0, 7); ctx.stroke();
+      const n = Math.hypot(joy.x - joy.x0, joy.y - joy.y0) || 1, k = Math.min(n, 40) / n;
+      ctx.fillStyle = 'rgba(239,239,239,0.6)'; ctx.beginPath(); ctx.arc(joy.x0 + (joy.x - joy.x0) * k, joy.y0 + (joy.y - joy.y0) * k, 14, 0, 7); ctx.fill(); }
+    if (fin) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, W / 2 - 36, W, 72);
+      ctx.fillStyle = fin.tipo === 'captura' ? '#eb6263' : '#00a888'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(fin.txt, W / 2, W / 2 + 2); ctx.font = '12px sans-serif'; ctx.fillStyle = '#efefef';
+      ctx.fillText(presa === 'humano' ? (tactil ? 'Toca el campo para jugar otra vez' : 'Espacio o "Nueva ronda" para jugar otra vez') : 'Nueva ronda en un momento...', W / 2, W / 2 + 22); ctx.textAlign = 'left'; }
+    if (presa === 'humano' && !fin && t < 0.6) { ctx.fillStyle = '#efefef'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(tactil ? 'Arrastra el dedo para correr; mantén Sprint para acelerar' : 'Haz clic aquí y usa flechas o WASD; Shift = sprint', W / 2, 24); ctx.textAlign = 'left'; }
+  }
+  function panel() {
+    root.querySelector('.s-t').textContent = `${t.toFixed(1)} s de ${(presa === 'humano' ? C.tMaxH : C.tMax).toFixed(0)}`;
+    root.querySelector('.s-v').textContent = per.rap.toFixed(3);
+    root.querySelector('.s-ang').textContent = `${(wrap(per.rumbo) * 180 / Math.PI).toFixed(0)}°`;
+    root.querySelector('.s-vxy').textContent = `(${per.vx.toFixed(3)}, ${per.vy.toFixed(3)})`;
+    root.querySelector('.s-d').textContent = norm(pr.x - per.x, pr.y - per.y).toFixed(3);
+    root.querySelector('.f-energia').style.display = presa === 'conejo' ? 'none' : '';
+    root.querySelector('.ctrl-tactil').style.display = (presa === 'humano' && tactil) ? 'flex' : 'none';
+    root.querySelector('.f-energia td').textContent = presa === 'humano' ? 'Tu energía (sprint)' : 'Energía del ciervo';
+    root.querySelector('.s-e').style.width = `${100 * pr.energia / (presa === 'humano' ? C.energiaH : 1)}px`;
+  }
+  function pintarMarcador() {
+    const nombres = { conejo: 'Conejo', ciervo: 'Ciervo', humano: 'Tú', red: 'Red', vivo: 'ABC en vivo', directo: 'Directo' };
+    let h = '<tr style="color:#777;"><td>Presa</td><td>Perseguidor</td><td style="text-align:right;">Capturas</td><td style="text-align:right;">t medio</td></tr>';
+    for (const [k, m] of Object.entries(marcador)) { const [p, c] = k.split('|'), n = m.cap + m.esc;
+      const tm = m.ts.length ? (m.ts.reduce((a, b) => a + b, 0) / m.ts.length).toFixed(1) + ' s' : '-';
+      h += `<tr><td>${nombres[p]}</td><td>${nombres[c]}</td><td style="text-align:right;">${m.cap}/${n}</td><td style="text-align:right;">${tm}</td></tr>`; }
+    root.querySelector('.marcador').innerHTML = h;
+  }
+  const AYUDA = {
+    red: 'La red neuronal entrenada con ABC decide rapidez y ángulo de anticipación en cada paso.',
+    vivo: 'Cada 0,2 s la colmena prueba planes (rapidez, anticipación). Líneas amarillas: lo que imagina cada abeja; gruesa: el plan elegido.',
+    directo: 'Línea base sin ABC: corre a toda velocidad directo hacia la presa.' };
+  function grupo(sel, actual, cb) {
+    const bs = root.querySelectorAll(sel + ' button');
+    const pintar = (v) => bs.forEach((b, i) => { const on = b.dataset.v === v;
+      b.style.cssText = `flex:1; border:0; padding:6px 8px; cursor:pointer; font-weight:600; background:${on ? '#338ced' : '#2c2c2c'}; color:${on ? '#fff' : '#efefef'};` +
+        `border-radius:${i === 0 ? '6px 0 0 6px' : i === bs.length - 1 ? '0 6px 6px 0' : '0'};`; });
+    bs.forEach((b) => (b.onclick = () => { pintar(b.dataset.v); cb(b.dataset.v); })); pintar(actual);
+  }
+  grupo('.g-presa', presa, (v) => { presa = v; nuevaRonda(); });
+  grupo('.g-ctrl', ctrl, (v) => { ctrl = v; root.querySelector('.ayuda').textContent = AYUDA[v]; nuevaRonda(); });
+  root.querySelector('.ayuda').textContent = AYUDA[ctrl];
+  root.querySelector('.b-nueva').onclick = () => nuevaRonda();
+  root.querySelector('.b-pausa').onclick = (e) => { pausa = !pausa; e.target.textContent = pausa ? 'Seguir' : 'Pausar'; };
+  root.addEventListener('keydown', (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+    if (e.key === ' ' && fin) nuevaRonda();
+    teclas[k] = true;
+  });
+  root.addEventListener('keyup', (e) => { teclas[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+  cv.addEventListener('click', () => root.focus({ preventScroll: true }));
+  // ---------- Control táctil: joystick sobre el campo y botón de sprint ----------
+  const enLienzo = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * W / r.height]; };
+  cv.addEventListener('pointerdown', (e) => {
+    if (presa !== 'humano') return;
+    if (fin) { nuevaRonda(); return; }
+    const [x, y] = enLienzo(e); Object.assign(joy, { activo: true, x0: x, y0: y, x, y, dx: 0, dy: 0 });
+    cv.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!joy.activo) return;
+    const [x, y] = enLienzo(e), vx = x - joy.x0, vy = -(y - joy.y0), n = Math.hypot(vx, vy);
+    joy.x = x; joy.y = y; joy.dx = n > 10 ? vx / n : 0; joy.dy = n > 10 ? vy / n : 0;
+  });
+  const soltar = () => { joy.activo = false; joy.dx = joy.dy = 0; };
+  cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+  const bs = root.querySelector('.b-sprint');
+  bs.addEventListener('pointerdown', (e) => { teclas.Shift = true; bs.setPointerCapture(e.pointerId); e.preventDefault(); });
+  ['pointerup', 'pointercancel'].forEach((ev) => bs.addEventListener(ev, () => { teclas.Shift = false; }));
+  bs.addEventListener('contextmenu', (e) => e.preventDefault());
+  const tactil = matchMedia('(pointer: coarse)').matches;
+
+  let ultimo = performance.now(), acum = 0;
+  function bucle(ahora) {
+    if (!document.body.contains(root)) return;
+    acum += Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
+    if (!pausa) while (acum >= C.dt) { paso(); acum -= C.dt; } else acum = 0;
+    if (fin && presa !== 'humano' && performance.now() - finT > 1600) nuevaRonda();
+    dibujar(); panel(); requestAnimationFrame(bucle);
+  }
+  root._marcador = marcador; root._fijar = (p, c) => { presa = p; ctrl = c; nuevaRonda(); };
+  nuevaRonda(); pintarMarcador(); requestAnimationFrame(bucle);
+})();
+</script>
+
+<p class="nota">En el celular: arrastra el dedo sobre el campo para correr y mantén "Sprint" para acelerar. En el computador: flechas o WASD y Shift. · <a href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/tree/main/persecucion-abc">Notebook y teoría</a></p>
+</main>
+</body>
+</html>
