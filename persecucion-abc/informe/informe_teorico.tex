@@ -5,6 +5,7 @@
 \usepackage{babel}
 \babelprovide[import,main]{spanish}
 \addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
 \usepackage[a4paper,margin=2.3cm,top=2.2cm,bottom=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,tabularx,array}
@@ -16,6 +17,7 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,angles,quotes,calc}
 \usepackage{xcolor}
+\usepackage{float}
 \usepackage[hidelinks]{hyperref}
 
 \definecolor{intu}{HTML}{2B6CB0}
@@ -46,7 +48,8 @@
 \vspace{10pt}
 {\large Sebastián Román}\\[2pt]
 {\small\itshape Magíster en Inteligencia Artificial $\cdot$ Sistemas Bio-Inspirados $\cdot$ Diciembre de 2026}\\[2pt]
-{\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}
+{\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}\\[3pt]
+{\small\bfseries\color{intu} Versión teórica: formulación matemática completa}
 \end{center}
 
 \vspace{2pt}
@@ -322,7 +325,7 @@ calculado solo sobre las persecuciones exitosas.
 
 \section{Resultados}
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{lcccc}
 \toprule
@@ -339,14 +342,14 @@ ABC en línea (MPC) & \textbf{63\,\%} & 1,9 s & 70\,\% & 10,4 s\\
 \label{tab:res}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{fig_resultados.png}
 \caption{(a) Tasa de captura y (b) tiempo medio de captura por perseguidor y presa.}
 \label{fig:res}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{fig_trayectorias.png}
 \caption{Trayectorias de los tres perseguidores (rojo) frente al mismo conejo (gris, discontinuo) y al mismo ciervo (café).

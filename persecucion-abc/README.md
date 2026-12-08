@@ -11,7 +11,11 @@ Las presas giran más cerrado que el perseguidor, y el perseguidor es más rápi
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/persecucion-abc/ABC_persecucion.ipynb)
 
-**Informe:** [Informe_persecucion_ABC.pdf](Informe_persecucion_ABC.pdf), un artículo de 7 páginas con la formulación matemática completa. El código fuente en LaTeX está en [`informe/`](informe/).
+**Informe** (dos versiones, 7 páginas cada una, con recuadros de intuición y analogías):
+- [Versión conceptual](Informe_persecucion_ABC_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
+- [Versión teórica](Informe_persecucion_ABC_teorico.pdf): la formulación matemática completa, con dinámica, intercepción, modelos de presa, ABC, neuroevolución y control predictivo.
+
+El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 
 ## Dos formas de usar ABC
 
