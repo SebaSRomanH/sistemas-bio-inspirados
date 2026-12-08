@@ -2,7 +2,7 @@
 
 Por Sebastián Román, desarrollado con el apoyo de Claude (Anthropic).
 
-Un perseguidor controla su rapidez y su ángulo respecto al eje X (de ahí salen vx y vy), con aceleración limitada y un giro que depende de su inercia. Tiene que atrapar a tres presas:
+Un perseguidor controla su rapidez y su ángulo respecto al eje X (de ahí salen vx y vy), con aceleración limitada y un giro que depende de su inercia. También puede parar por completo y reorientarse. Tiene que atrapar a tres presas:
 - un **conejo** que corre recto a su cueva y hace quiebres bruscos e impredecibles cuando lo alcanzan;
 - un **ciervo** que huye con saltos hacia el espacio abierto, es intocable en el aire y se cansa;
 - un **humano**, que eres tú con el teclado.
@@ -34,7 +34,7 @@ El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 
 | | Red entrenada | ABC en vivo |
 |---|---|---|
-| Una abeja es | Los pesos de una red 15-8-2 (146 números) | Una jugada: rapidez y ángulo de anticipación |
+| Una abeja es | Los pesos de una red 15-8-3 (155 números): ángulo, rapidez y parar | Una jugada: rapidez y ángulo de anticipación |
 | Se optimiza | Antes, contra conejos y ciervos | Durante la persecución, cada 0,2 s |
 
 ## Resultados (60 persecuciones de prueba)
@@ -42,10 +42,10 @@ El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 | Perseguidor | Conejo: capturas | Ciervo: capturas | Ciervo: tiempo medio |
 |---|---|---|---|
 | Directo (sin ABC) | 53% | 3% | 14,3 s |
-| Red entrenada con ABC | 57% | 3% | 9,8 s |
-| ABC en vivo | 60% | 27% | 13,3 s |
+| Red entrenada con ABC | 57% | 0% | — |
+| ABC en vivo | 53% | 33% | 13,4 s |
 
-Como detenido se puede girar hacia cualquier lado, frenar es una forma de reorientarse: contra el conejo incluso el directo atrapa a la mitad. Contra el ciervo, el ABC en vivo es casi el único que lo logra, porque administra cuándo frenar y cuándo cerrar.
+El perseguidor puede **parar**: frena a fondo (frena más fuerte que acelera) y, ya detenido, gira libre hacia donde quiera antes de volver a arrancar. Contra el conejo, eso hace que incluso el directo atrape a la mitad. Contra el ciervo, el ABC en vivo es prácticamente el único que lo logra, porque administra cuándo frenar y cuándo cerrar. La red entrenada usa la opción de parar en cerca del 1 % de los pasos.
 
 ## Simulador
 
