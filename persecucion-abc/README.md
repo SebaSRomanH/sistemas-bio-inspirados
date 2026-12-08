@@ -2,12 +2,21 @@
 
 Por Sebastián Román, desarrollado con el apoyo de Claude (Anthropic).
 
-Un perseguidor controla su rapidez y su ángulo respecto al eje X (de ahí salen vx y vy), con aceleración y giro limitados. Tiene que atrapar a tres presas:
+Un perseguidor controla su rapidez y su ángulo respecto al eje X (de ahí salen vx y vy), con aceleración limitada y un giro que depende de su inercia. Tiene que atrapar a tres presas:
 - un **conejo** que corre recto a su cueva y hace quiebres bruscos e impredecibles cuando lo alcanzan;
 - un **ciervo** que huye con saltos hacia el espacio abierto, es intocable en el aire y se cansa;
 - un **humano**, que eres tú con el teclado.
 
-Las presas giran más cerrado que el perseguidor, y el perseguidor es más rápido.
+**Física del giro.** Para girar hace falta una fuerza centrípeta m·v·ω, y la fuerza lateral es limitada, así que el giro máximo es ω_max = min(W₀, F_lat / (m·v)): a baja rapidez se gira 90° en un instante, y a toda velocidad casi no se puede. La regla es la misma para todos y solo cambia la masa:
+
+| | Masa | Giro a su rapidez máxima |
+|---|---|---|
+| Perseguidor | 1,0 | 1,3 rad/s (90° en 1,2 s) |
+| Conejo | 0,2 | 7,9 rad/s (90° en 0,2 s) |
+| Ciervo | 1,8 | 0,8 rad/s corriendo; se salva saltando |
+| Tú | 1,0 | 1,7 rad/s, o 1,0 en sprint |
+
+El perseguidor es el más rápido, pero para seguir un quiebre tiene que frenar antes.
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/persecucion-abc/ABC_persecucion.ipynb)
 
@@ -18,6 +27,8 @@ Las presas giran más cerrado que el perseguidor, y el perseguidor es más rápi
 - [Versión teórica](Informe_persecucion_ABC_teorico.pdf): la formulación matemática completa, con dinámica, intercepción, modelos de presa, ABC, neuroevolución y control predictivo.
 
 El código fuente en LaTeX de ambas está en [`informe/`](informe/).
+
+> Los informes describen el modelo anterior, con giro máximo fijo (2,2 rad/s para el perseguidor, 8 para el conejo y 5 para el ciervo). El notebook y el simulador ya usan la física del giro según la inercia.
 
 ## Dos formas de usar ABC
 
@@ -30,9 +41,11 @@ El código fuente en LaTeX de ambas está en [`informe/`](informe/).
 
 | Perseguidor | Conejo: capturas | Ciervo: capturas | Ciervo: tiempo medio |
 |---|---|---|---|
-| Directo (sin ABC) | 33% | 67% | 9,7 s |
-| Red entrenada con ABC | 37% | 73% | 7,7 s |
-| ABC en vivo | 63% | 70% | 10,4 s |
+| Directo (sin ABC) | 27% | 13% | 11,4 s |
+| Red entrenada con ABC | 40% | 7% | 11,2 s |
+| ABC en vivo | 53% | 37% | 13,3 s |
+
+Con la física del giro según la inercia, el ABC en vivo es el que mejor administra cuándo frenar y cuándo cerrar. La red entrenada mejora al directo contra el conejo, pero no contra el ciervo con 600 ciclos.
 
 ## Simulador
 

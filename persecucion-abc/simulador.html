@@ -46,6 +46,7 @@
         <tr><td style="color:#9c9c9c;">Tiempo</td><td class="s-t" style="text-align:right;"></td></tr>
         <tr><td style="color:#9c9c9c;">Rapidez del perseguidor</td><td class="s-v" style="text-align:right;"></td></tr>
         <tr><td style="color:#9c9c9c;">Ángulo respecto al eje X</td><td class="s-ang" style="text-align:right;"></td></tr>
+        <tr><td style="color:#9c9c9c;">Giro máximo ahora: perseguidor / presa</td><td class="s-w" style="text-align:right;"></td></tr>
         <tr><td style="color:#9c9c9c;">Velocidad (vx, vy)</td><td class="s-vxy" style="text-align:right;"></td></tr>
         <tr><td style="color:#9c9c9c;">Distancia a la presa</td><td class="s-d" style="text-align:right;"></td></tr>
         <tr class="f-energia"><td style="color:#9c9c9c;">Tu energía (sprint)</td><td style="text-align:right;"><span class="s-e" style="display:inline-block; height:8px; background:#00a888; border-radius:4px;"></span></td></tr>
@@ -57,7 +58,7 @@
 </div>
 <script>
 (function () {
-  const C = {"arbustos": [[0.3, 0.3, 0.06], [0.55, 0.62, 0.07], [0.75, 0.3, 0.05], [0.25, 0.72, 0.05], [0.5, 0.15, 0.04], [0.82, 0.62, 0.045]], "cueva": [0.9, 0.88], "rCueva": 0.04, "dt": 0.04, "tMax": 15.0, "tMaxH": 20.0, "rCaptura": 0.035, "borde": 0.02, "vMax": 0.36, "aMax": 0.9, "wMax": 2.2, "vConejo": 0.3, "aConejo": 2.5, "wConejo": 8.0, "rQuiebre": 0.12, "angQMin": 1.2217304763960306, "angQMax": 1.7453292519943295, "tQMin": 0.2, "tQMax": 0.4, "espQMin": 0.3, "espQMax": 0.7, "vCiervo": 0.33, "aCiervo": 1.8, "wCiervo": 5.0, "vSalto": 0.7, "tSalto": 0.45, "esperaMin": 0.3, "esperaMax": 0.8, "ttcSalto": 0.8, "rPanico": 0.12, "costoSalto": 0.35, "recup": 0.06, "margenPared": 0.25, "ruidoSalto": 0.2617993877991494, "vHumano": 0.28, "vSprintH": 0.48, "energiaH": 1.2, "recargaH": 0.4, "nIn": 15, "nH": 8, "nOut": 2, "theta": [4.0, 4.0, 0.5639322687072135, -3.063673958075377, 1.5911915109771493, -4.0, 3.2288019725768367, -0.8856528937409966, -0.7155743911834401, -2.4877874510794156, 0.2237348429204411, -1.4578291763515814, 1.4501578063410685, -4.0, -0.8353165948406935, 2.8931268253708544, 1.4835621149976692, 0.8326647645362583, 0.25293097387926, 1.627045526388058, 1.252167804996382, 1.4922105705025466, 0.26281958028569385, 0.09794378711856977, 1.7051633684262355, -0.2601149351948611, 0.41808329215886914, 0.39212882050775244, 2.5311989614176467, -1.1815734227160322, -0.26200621195591856, 0.16035207687095698, -3.6423828362332715, 0.4512161878280736, 3.0955926704721772, 3.2402679620649555, 2.923239312964193, -0.5601368583278412, -2.2014391593653775, -1.3326073123688698, -0.9208320909052506, -3.079085133463451, 1.8007531906963348, 0.01165637739279246, -0.43335007552691984, 0.6457894901570741, -0.1901794056630548, -2.80525031129727, 4.0, -0.6728568941579758, 3.7862569751782678, 2.6027694462237743, 0.7770029437675973, 2.604931759552815, -1.1663870635407396, -2.4119050366085535, -2.5812188046290383, -2.7670428534272355, -0.3227363856008343, 3.3120226593701805, -4.0, 1.2690193849752558, -2.8277480229682195, -0.031246735398515413, -2.466331933812667, -4.0, 0.011293768953451883, 0.7481097217247616, -3.769265219005319, -1.4140110174923668, -0.9864156425486681, 4.0, -0.7472541492650928, -0.20133616908913932, -2.3834633568578742, 4.0, 3.7848804743378004, 1.463791198232658, 1.0086748022246783, -0.23134049150858926, 0.4230863322336662, -0.408114413574017, 3.9228774456256663, 0.7358390608103352, 2.3930708478165457, -4.0, -0.259991236890059, -1.7632982415551426, -0.15059589899982861, -0.8252503524581882, 2.1209172911487126, 4.0, -2.3853011340421313, -4.0, -1.7807192950895891, -2.7909877010570727, 4.0, 2.3152328941838705, 0.18650905107375926, -3.5712277160522508, 2.215017601910702, 0.3459420148094048, 2.3593661349103145, -4.0, -3.1072011478289285, -2.350379650218617, -2.335788521929313, -4.0, -1.3123009788027147, -3.8956027040938808, -0.682513509445386, 0.5631061407508641, 2.86988074440891, 1.549181246167369, -2.4298873145035342, -2.440549149521049, -1.0616269580425786, -0.9270147379064756, 4.0, -1.3368662130519198, 0.40409789380912936, 1.5566605375551277, -4.0, 3.0883505712878825, -3.4252596937953155, 3.808907705095969, -4.0, 1.4992652291327306, 0.005155106191668742, -0.24254919882450557, 0.015056466759019504, 0.04905558516492671, -0.052044741888910756, -0.07564809010981596, 0.02006794217454612, -0.08603185185236797, -1.2044925246599956, 3.3984002652098297, -4.0, 4.0, -4.0, -2.5860489765883288, 2.9753486991588445, 1.7002797137566381, 0.11906449239332947, 3.2951903738119315], "vivo": {"H": 15, "cada": 5, "SN": 10, "ciclos": 5, "limit": 6, "tau": 0.5}};
+  const C = {"arbustos": [[0.3, 0.3, 0.06], [0.55, 0.62, 0.07], [0.75, 0.3, 0.05], [0.25, 0.72, 0.05], [0.5, 0.15, 0.04], [0.82, 0.62, 0.045]], "cueva": [0.9, 0.88], "rCueva": 0.04, "dt": 0.04, "tMax": 15.0, "tMaxH": 20.0, "rCaptura": 0.035, "borde": 0.02, "vMax": 0.36, "aMax": 0.9, "w0": 8.0, "fLat": 0.475, "mPer": 1.0, "vConejo": 0.3, "aConejo": 2.5, "mConejo": 0.2, "rQuiebre": 0.12, "angQMin": 1.2217304763960306, "angQMax": 1.7453292519943295, "tQMin": 0.2, "tQMax": 0.4, "espQMin": 0.3, "espQMax": 0.7, "vCiervo": 0.33, "aCiervo": 1.8, "mCiervo": 1.8, "vSalto": 0.7, "tSalto": 0.45, "esperaMin": 0.3, "esperaMax": 0.8, "ttcSalto": 0.8, "rPanico": 0.12, "costoSalto": 0.35, "recup": 0.06, "margenPared": 0.25, "ruidoSalto": 0.2617993877991494, "vHumano": 0.28, "vSprintH": 0.48, "energiaH": 1.2, "recargaH": 0.4, "aHumano": 2.5, "mHumano": 1.0, "nIn": 15, "nH": 8, "nOut": 2, "theta": [1.2605155918262552, -4.0, 3.9632046083725982, 1.0956214799024626, 2.150491165347158, 0.2892317250312884, -0.0688404333680146, -2.4909722252444313, -0.43289425534210824, 4.0, 3.781659753003936, 0.17493684081374777, 1.322890205257181, -0.4613283077320722, 4.0, 3.7952025897833384, 2.1601901828843735, 2.939038375194224, 1.9813067222095175, 0.682637562096807, -1.6029611491699156, 1.0451985694631358, 4.0, -4.0, 0.28267456194572205, -1.4309127240918271, 1.4300535220598674, 1.264247287043916, -0.527417335460821, -0.4052140987786936, -3.165889739740946, 3.824988832333812, -3.317693544943517, 0.544514148062897, 0.5804168843256995, 3.384031971952381, -2.8821719312026644, 4.0, 2.2133800999972033, -4.0, 2.065397960693285, 0.2343505169567044, 1.288098537311519, 0.515837614628324, 0.2650669795752353, 0.32241561706639427, -2.892485152920192, -2.524304461667759, 0.5609924992006203, -0.9973843999136427, 0.03125845301782432, 0.886713552489881, 1.7230457589737416, 0.550154402980727, -0.9547176729251086, 1.6434670568724359, -2.195087428299062, 0.9574448619762488, -2.7702258016784937, 4.0, 0.11878927323091854, 0.5580086586096916, 0.12204831676041172, -1.2620999182770358, -0.24947840475069472, 3.86520888286321, -3.0977675945810503, -3.5637000927990856, -4.0, 1.4292986341793852, -1.1369778143823945, -4.0, -4.0, -1.338936926330318, -0.820457572520013, -1.8046774955654934, 2.879139414632359, -3.607380496091278, 4.0, 2.998638622305505, 0.469887581964121, -0.6204462555874524, -3.363642122833454, -0.878229423650378, 3.4194456279321983, -0.052643671876759335, -0.9562703849663947, -0.7751422811112137, -1.7483540389397414, -0.32320817453514106, -2.9669768685474267, -2.732468652063093, -1.3642468733561524, 0.7529957646777077, 0.04515880289214903, -1.3530820101025571, -1.989833234405657, 4.0, -3.786649396027439, 3.7698600310462154, -4.0, -1.1092846508673329, -0.9331587102673033, 0.477723967636042, 0.34492332266830195, -4.0, -1.8381097411046008, 0.2071380446505295, 1.9328748046361979, 0.1462467410917969, 0.2415331855657432, 0.004317348609334526, -3.619930044391275, -1.9847246747361575, -4.0, -2.1467421505896835, -1.7245856598375051, -1.3177333744570132, -0.7504682928460712, -1.7446540870266238, -0.9304138214526545, 0.2751530909622846, -0.16355674139802065, 1.265488105328954, -4.0, 1.4517884285596745, -1.7784007639602963, -2.0395694654057084, -0.19161889370814492, -0.1981305190695781, -0.4091893843767167, 0.49894354477796476, -0.5743481298040939, -0.0970253719257887, -0.03208929976565171, 0.06820095163625817, -2.698515971140812, 0.8552874066676037, 1.6394210801043727, 4.0, -4.0, -4.0, 0.08105971722042221, 0.02843122932695935, -0.7241681782953339, 4.0], "vivo": {"H": 15, "cada": 5, "SN": 10, "ciclos": 5, "limit": 6, "tau": 0.5}};
   const root = document.getElementById('simCaza');
   const cv = root.querySelector('.campo'), ctx = cv.getContext('2d'), W = cv.width;
   const px = (x) => x * W, py = (y) => (1 - y) * W;
@@ -82,14 +83,16 @@
     return [rel, best];
   }
 
-  // ---------- Perseguidor: rapidez y ángulo con aceleración y giro máximos ----------
-  function girar(s, rapObj, angObj, aMax, wMax) {   // inercia: rapidez y ángulo cambian con límites
+  // ---------- Rapidez y ángulo con inercia: giro máximo = min(w0, fLat / (m·v)) ----------
+  const giroMax = (masa, rap) => Math.min(C.w0, C.fLat / (masa * Math.max(rap, 1e-6)));   // fuerza lateral / momentum
+  function girar(s, rapObj, angObj, aMax, masa) {   // la rapidez cambia con aceleración limitada; el giro, según el momentum m·v
     s.rap += clip(rapObj - s.rap, -aMax * C.dt, aMax * C.dt);
+    const wMax = giroMax(masa, s.rap);
     s.rumbo += clip(wrap(angObj - s.rumbo), -wMax * C.dt, wMax * C.dt);
     s.vx = s.rap * Math.cos(s.rumbo); s.vy = s.rap * Math.sin(s.rumbo);
   }
   function moverPerseguidor(s, rapObj, angObj) {
-    girar(s, rapObj, angObj, C.aMax, C.wMax);
+    girar(s, rapObj, angObj, C.aMax, C.mPer);
     const p = empujarFuera([s.x + s.vx * C.dt, s.y + s.vy * C.dt]); s.x = p[0]; s.y = p[1];
   }
 
@@ -151,7 +154,7 @@
     const rx = pr.x - per.x, ry = pr.y - per.y, d = norm(rx, ry), ux0 = rx / d, uy0 = ry / d;
     const vqx = pr.rap * Math.cos(pr.rumbo), vqy = pr.rap * Math.sin(pr.rumbo);
     const acerca = (per.vx - vqx) * ux0 + (per.vy - vqy) * uy0;
-    let ang = null, vObj = 0, aMax = 0, wMax = 0;
+    let ang = null, vObj = 0, aMax = 0, masa = 0;
     if (presa === 'conejo') {
       pr.tQ -= C.dt; pr.espQ -= C.dt;
       if (pr.tQ <= 0 && pr.espQ <= 0 && d < C.rQuiebre && acerca > 0) {          // quiebre brusco
@@ -160,7 +163,7 @@
         pr.dirQ = q; pr.tQ = rnd(C.tQMin, C.tQMax); pr.espQ = pr.tQ + rnd(C.espQMin, C.espQMax);
       }
       ang = pr.tQ > 0 ? Math.atan2(pr.dirQ[1], pr.dirQ[0]) : Math.atan2(CUEVA[1] - pr.y, CUEVA[0] - pr.x);
-      vObj = C.vConejo; aMax = C.aConejo; wMax = C.wConejo;
+      vObj = C.vConejo; aMax = C.aConejo; masa = C.mConejo;
     } else if (presa === 'ciervo') {
       pr.tAire -= C.dt; pr.espera -= C.dt;
       if (pr.aire && pr.tAire <= 0) { pr.aire = false; pr.rap = C.vSalto * 0.6; }
@@ -184,7 +187,7 @@
       const pwx = clip((m - pr.x) / m, 0, 1) - clip((pr.x - (1 - m)) / m, 0, 1);
       const pwy = clip((m - pr.y) / m, 0, 1) - clip((pr.y - (1 - m)) / m, 0, 1);
       const dx = ux0 + 0.6 * Math.cos(pr.angD) + 2 * pwx, dy = uy0 + 0.6 * Math.sin(pr.angD) + 2 * pwy;
-      ang = Math.atan2(dy, dx); vObj = C.vCiervo * (0.8 + 0.2 * pr.energia); aMax = C.aCiervo; wMax = C.wCiervo;
+      ang = Math.atan2(dy, dx); vObj = C.vCiervo * (0.8 + 0.2 * pr.energia); aMax = C.aCiervo; masa = C.mCiervo;
     }
     if (presa === 'humano') {
       let dx = (teclas.ArrowRight || teclas.d ? 1 : 0) - (teclas.ArrowLeft || teclas.a ? 1 : 0);
@@ -192,10 +195,11 @@
       if (joy.activo && Math.hypot(joy.dx, joy.dy) > 0.15) { dx = joy.dx; dy = joy.dy; }   // joystick táctil
       const n = Math.hypot(dx, dy), sprint = teclas.Shift && pr.energia > 0 && n > 0;
       pr.energia = clip(pr.energia + (sprint ? -C.dt : C.recargaH * C.dt), 0, C.energiaH);
-      const v = sprint ? C.vSprintH : C.vHumano;
-      pr.vx = n ? v * dx / n : 0; pr.vy = n ? v * dy / n : 0;
+      const v = n ? (sprint ? C.vSprintH : C.vHumano) : 0, s2 = { rap: pr.rap, rumbo: pr.rumbo };
+      girar(s2, v, n ? Math.atan2(dy, dx) : pr.rumbo, C.aHumano, C.mHumano);      // tú también tienes inercia
+      pr.rap = s2.rap; pr.rumbo = s2.rumbo; pr.vx = s2.vx; pr.vy = s2.vy;
     } else if (pr.aire) { pr.vx = pr.vsx; pr.vy = pr.vsy; pr.rumbo = Math.atan2(pr.vsy, pr.vsx); }
-    else { const s2 = { rap: pr.rap, rumbo: pr.rumbo }; girar(s2, vObj, ang, aMax, wMax);
+    else { const s2 = { rap: pr.rap, rumbo: pr.rumbo }; girar(s2, vObj, ang, aMax, masa);
       pr.rap = s2.rap; pr.rumbo = s2.rumbo; pr.vx = s2.vx; pr.vy = s2.vy; }
     pr.x += pr.vx * C.dt; pr.y += pr.vy * C.dt;
     if (pr.aire) { pr.x = clip(pr.x, C.borde, 1 - C.borde); pr.y = clip(pr.y, C.borde, 1 - C.borde); }
@@ -301,6 +305,8 @@
     root.querySelector('.s-t').textContent = `${t.toFixed(1)} s de ${(presa === 'humano' ? C.tMaxH : C.tMax).toFixed(0)}`;
     root.querySelector('.s-v').textContent = per.rap.toFixed(3);
     root.querySelector('.s-ang').textContent = `${(wrap(per.rumbo) * 180 / Math.PI).toFixed(0)}°`;
+    const mPresa = presa === 'conejo' ? C.mConejo : presa === 'ciervo' ? C.mCiervo : C.mHumano;
+    root.querySelector('.s-w').textContent = `${giroMax(C.mPer, per.rap).toFixed(1)} / ${pr.aire ? '—' : giroMax(mPresa, pr.rap).toFixed(1)} rad/s`;
     root.querySelector('.s-vxy').textContent = `(${per.vx.toFixed(3)}, ${per.vy.toFixed(3)})`;
     root.querySelector('.s-d').textContent = norm(pr.x - per.x, pr.y - per.y).toFixed(3);
     root.querySelector('.f-energia').style.display = presa === 'conejo' ? 'none' : '';
