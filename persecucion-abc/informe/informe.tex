@@ -1,0 +1,415 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{babel}
+\babelprovide[import,main]{spanish}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\usepackage[a4paper,margin=2.3cm,top=2.2cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage[most]{tcolorbox}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,angles,quotes,calc}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{intu}{HTML}{2B6CB0}
+\definecolor{gris}{HTML}{555555}
+\newtcolorbox{intuicion}[1][]{enhanced,breakable,colback=intu!5,colframe=intu!70,boxrule=0pt,leftrule=2.2pt,
+  arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,
+  coltitle=intu!80!black,attach title to upper={\ },title={Intuición#1.},before skip=6pt,after skip=8pt,fontupper=\small}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\sat}{sat}
+\newcommand{\R}{\mathbb{R}}
+\renewcommand{\vec}[1]{\mathbf{#1}}
+
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\footnotesize\color{gris}S.~Román $\cdot$ Persecución con Colonia Artificial de Abejas $\cdot$ Desarrollado con Claude (Anthropic)}
+\fancyfoot[R]{\footnotesize\color{gris}\thepage}
+
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Persecución con presas heterogéneas mediante\\[3pt] Colonia Artificial de Abejas:\\[3pt]
+\large neuroevolución frente a control predictivo en línea\par}
+\vspace{10pt}
+{\large Sebastián Román}\\[2pt]
+{\small\itshape Magíster en Inteligencia Artificial $\cdot$ Sistemas Bio-Inspirados $\cdot$ Diciembre de 2026}\\[2pt]
+{\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=black!3,colframe=black!3,boxrule=0pt,arc=0pt,left=14pt,right=14pt,top=6pt,bottom=6pt]
+\small
+\textbf{Resumen.} Se estudia un problema de persecución en un dominio bidimensional con obstáculos. Un perseguidor con dinámica
+de inercia, que controla su rapidez y su rumbo con aceleración y velocidad angular acotadas, debe capturar a presas con
+estrategias de evasión distintas: un conejo que se dirige a su madriguera con quiebres laterales estocásticos, un ciervo que
+huye mediante saltos intocables guiados por el tiempo hasta el contacto y sujetos a fatiga, y un humano que controla la presa
+en tiempo real. Se contrastan dos usos del algoritmo de Colonia Artificial de Abejas (ABC): \emph{(i)} neuroevolución fuera
+de línea, donde cada abeja codifica los 146 pesos de una política neuronal, y \emph{(ii)} control predictivo en línea, donde
+una colmena de 10 abejas resuelve cada 0,2\,s un problema de optimización de dos variables sobre un horizonte de 0,6\,s. En 60
+persecuciones de prueba con números aleatorios comunes, el controlador en línea captura al 63\,\% de los conejos, frente al
+33\,\% de un perseguidor directo. La política neuroevolucionada captura al ciervo con mayor frecuencia (73\,\% frente a 67\,\%)
+y en menos tiempo (7,7\,s frente a 9,7\,s). Los resultados sugieren que la replanificación frecuente compensa una predicción
+ingenua frente a maniobras abruptas, mientras que el aprendizaje fuera de línea capta mejor dinámicas lentas como la fatiga.
+
+\smallskip
+\textbf{Palabras clave:} colonia artificial de abejas, neuroevolución, control predictivo por modelo, persecución-evasión, inteligencia de enjambre.
+\end{tcolorbox}
+
+%==========================================================
+\section{Introducción}
+Los juegos de persecución-evasión son un banco de pruebas clásico para el control y la toma de decisiones secuenciales: el
+perseguidor debe anticipar a un oponente que reacciona a sus propios movimientos. En la naturaleza, la asimetría más común es
+que el depredador es más rápido y la presa, más maniobrable \cite{howland}. Muchas presas recurren, además, a conductas
+deliberadamente impredecibles, llamadas \emph{proteicas} \cite{humphries}, que dificultan cualquier anticipación.
+
+El algoritmo de Colonia Artificial de Abejas \cite{karaboga} es una metaheurística poblacional, inspirada en el forrajeo de las
+abejas melíferas, que solo requiere evaluar la función objetivo, sin gradientes. Esto lo hace adecuado para problemas donde
+el costo proviene de una simulación con discontinuidades, como capturas, choques o saltos. En este trabajo se emplea de dos
+maneras complementarias:
+\begin{enumerate}\setlength\itemsep{1pt}
+  \item como método de \textbf{neuroevolución} \cite{stanley}, para aprender fuera de línea una política neuronal de persecución;
+  \item como optimizador de un \textbf{control predictivo por modelo} (MPC) \cite{camacho}, que decide en línea.
+\end{enumerate}
+La pregunta que guía el estudio es qué conviene más frente a presas de distinta naturaleza: \emph{aprender antes} o
+\emph{pensar en el momento}.
+
+%==========================================================
+\section{Formulación del problema}
+
+\subsection{Dominio y dinámica con inercia}
+El dominio es $\Omega=[0,1]^2$ con un conjunto de obstáculos circulares $\mathcal{B}=\{B(\vec c_j, r_j)\}_{j=1}^{6}$ y una
+madriguera $B(\vec c_m, r_m)$. Todo agente (perseguidor o presa) tiene estado $(\vec p_t, s_t, \theta_t)$: posición, rapidez y
+rumbo, este último medido respecto al eje $X$. El controlador fija valores objetivo $(s^*,\theta^*)$, y el agente se acerca a
+ellos con cambios acotados por paso, $\Delta t = 0{,}04$\,s:
+\begin{align}
+  s_{t+1} &= s_t + \sat_{A\Delta t}\!\left(s^* - s_t\right), \label{eq:s}\\
+  \theta_{t+1} &= \theta_t + \sat_{\omega\Delta t}\!\left(w(\theta^* - \theta_t)\right), \label{eq:theta}\\
+  \vec v_{t} &= s_{t+1}\,(\cos\theta_{t+1},\, \sin\theta_{t+1}), \qquad
+  \vec p_{t+1} = \Pi_{\Omega\setminus\mathcal{B}}\!\left(\vec p_t + \vec v_t\,\Delta t\right), \label{eq:p}
+\end{align}
+donde $\sat_a(x)=\max(-a,\min(a,x))$, $w(\alpha)=((\alpha+\pi)\bmod 2\pi)-\pi$ lleva un ángulo a $(-\pi,\pi]$ y
+$\Pi$ proyecta al agente fuera de los obstáculos y dentro del dominio. Así, la componente de velocidad en $X$ e $Y$ queda
+determinada por la rapidez y el ángulo, y ninguno de los dos puede cambiar de golpe. Una consecuencia directa de
+\eqref{eq:theta} es el \emph{radio mínimo de giro} a rapidez $s$:
+\begin{equation}
+  R_{\min} = \frac{s}{\omega_{\max}}. \label{eq:radio}
+\end{equation}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & Rapidez máx. & $A_{\max}$ & $\omega_{\max}$ (rad/s) & $R_{\min}$ \\
+\midrule
+Perseguidor & 0,36 & 0,9 & 2,2 & 0,164 \\
+Conejo & 0,30 & 2,5 & 8,0 & 0,038 \\
+Ciervo & 0,33 (salto 0,70) & 1,8 & 5,0 & 0,066 \\
+\bottomrule
+\end{tabular}
+\caption{Parámetros de inercia. El perseguidor es el más rápido en línea recta, pero su radio de giro es más de cuatro veces el del conejo.}
+\label{tab:inercia}
+\end{table}
+
+\begin{intuicion}[: un camión contra una moto]
+En una autopista el camión gana, pero en una calle estrecha la moto dobla en una esquina y el camión necesita media
+cuadra para hacer lo mismo. La ecuación \eqref{eq:radio} cuantifica exactamente eso: con $R_{\min}=0{,}164$ frente a $0{,}038$,
+cada vez que el conejo quiebra, el perseguidor describe un arco de más de cuatro veces su radio antes de volver a apuntarle.
+La persecución no la decide la rapidez, sino la tensión entre rapidez y maniobrabilidad \cite{howland}.
+\end{intuicion}
+
+\subsection{Geometría de la persecución y ángulo de anticipación}
+Sea $\vec r = \vec q - \vec p$ el vector del perseguidor a la presa, $d=\lVert\vec r\rVert$ la distancia y
+$\beta=\operatorname{atan2}(r_y,r_x)$ el \emph{ángulo de la línea de visión}. En lugar de elegir el rumbo absoluto, ambos
+controladores eligen un \emph{ángulo de anticipación} $\delta$ respecto a esa línea:
+\begin{equation}
+  \theta^* = \beta + \delta, \qquad \delta\in\left[-\tfrac{\pi}{2},\tfrac{\pi}{2}\right]. \label{eq:lead}
+\end{equation}
+Con $\delta=0$ se obtiene la \emph{persecución pura}: correr siempre hacia donde está la presa. Si la presa se mueve en línea
+recta con velocidad $\vec v_q$, que forma un ángulo $\varphi$ con la línea de visión, el triángulo de colisión
+(Figura~\ref{fig:geo}) y la ley de los senos dan el ángulo de anticipación que intercepta sin girar:
+\begin{equation}
+  s\,\sin\delta^\star = \lVert\vec v_q\rVert\,\sin\varphi
+  \quad\Longrightarrow\quad
+  \delta^\star = \arcsin\!\left(\frac{\lVert\vec v_q\rVert}{s}\sin\varphi\right). \label{eq:intercept}
+\end{equation}
+Bajo esta condición, la línea de visión no rota ($\dot\beta=0$) mientras la distancia decrece. Es el principio de
+\emph{rumbo constante y distancia decreciente}, que en guiado de misiles se generaliza como navegación proporcional \cite{zarchan}.
+La ecuación \eqref{eq:intercept} solo es válida para una presa en línea recta: los quiebres y saltos la invalidan a propósito,
+y por eso $\delta$ debe \emph{aprenderse} u \emph{optimizarse}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.15,>={Stealth[length=2.2mm]}]
+  \coordinate (P) at (0,0); \coordinate (Q) at (4.2,1.0); \coordinate (I) at (5.2,2.6);
+  \draw[gris!60,->] (-0.4,0) -- (6.2,0) node[right,gris]{\small eje $X$};
+  \draw[thick,black!70] (P) -- (Q) node[midway,below right=-1pt,black!70]{\small $d$};
+  \draw[thick,red!70!black,->] (P) -- ($(P)!0.62!(I)$) node[midway,above left=-1pt]{\small $\vec v_p$};
+  \draw[dashed,red!70!black] ($(P)!0.62!(I)$) -- (I);
+  \draw[thick,brown!80!black,->] (Q) -- ($(Q)!0.55!(I)$) node[midway,left]{\small $\vec v_q$};
+  \draw[dashed,brown!80!black] ($(Q)!0.55!(I)$) -- (I);
+  \fill[red!70!black] (P) circle (2.2pt) node[below left]{\small perseguidor $\vec p$};
+  \fill[brown!80!black] (Q) circle (2.2pt) node[below right]{\small presa $\vec q$};
+  \draw[black!80] (I) circle (2.5pt) node[above right]{\small punto de intercepción};
+  \coordinate (X) at (1,0);
+  \pic[draw,gris,angle radius=1.5cm,"$\beta$",angle eccentricity=1.2,font=\small] {angle=X--P--Q};
+  \pic[draw,red!70!black,angle radius=1.05cm,"$\delta$",angle eccentricity=1.25,font=\small] {angle=Q--P--I};
+  \coordinate (Q2) at ($(Q)+(1,0.238)$);
+  \pic[draw,brown!80!black,angle radius=0.55cm,"$\varphi$",angle eccentricity=1.6,font=\small] {angle=Q2--Q--I};
+  \draw[gris!70,dotted] (Q) -- ($(Q)+(1.3,0.31)$);
+\end{tikzpicture}
+\caption{Geometría de la persecución. El perseguidor no apunta a la presa ($\beta$), sino a donde estará: $\theta^*=\beta+\delta$.}
+\label{fig:geo}
+\end{figure}
+
+\begin{intuicion}[: el pase en profundidad]
+Un buen pasador no envía el balón hacia donde está su compañero, sino hacia donde llegará corriendo. Un cazador de patos
+hace lo mismo: dispara por delante del ave. La ecuación \eqref{eq:intercept} es la versión exacta de esa regla cuando el
+compañero, o la presa, corre en línea recta. Este trabajo trata de qué hacer cuando no lo hace.
+\end{intuicion}
+
+\subsection{Modelos de presa}
+Ambas presas reaccionan a la \emph{velocidad de cierre}, es decir, a qué tan rápido disminuye la distancia:
+\begin{equation}
+  \dot d^{-} = (\vec v_p - \vec v_q)\cdot\hat{\vec r}, \qquad \hat{\vec r}=\vec r/d .\label{eq:cierre}
+\end{equation}
+
+\paragraph{Conejo: quiebres proteicos.} Mientras el perseguidor está lejos, el conejo corre en línea recta hacia la madriguera,
+porque zigzaguear todo el tiempo le costaría velocidad. Cuando lo alcanzan, ejecuta un quiebre:
+\begin{equation}
+  d<R_q \;\wedge\; \dot d^{-}>0 \;\wedge\; \text{(pausa cumplida)}
+  \;\Longrightarrow\;
+  \theta_q \leftarrow \theta_q + \sigma\,\alpha,\qquad
+  \sigma=\operatorname{sign}\!\big((\vec v_p\times\vec r)_z\big),\quad \alpha\sim\mathcal{U}(70^\circ,100^\circ),\label{eq:quiebre}
+\end{equation}
+y mantiene ese rumbo durante $\tau\sim\mathcal{U}(0{,}2;\,0{,}4)$\,s. El signo $\sigma$ elige el lado contrario al rumbo
+del perseguidor, lo que lo obliga al giro más largo posible. Los ángulos, duraciones y pausas son aleatorios: ni el ritmo
+ni la amplitud pueden aprenderse.
+
+\paragraph{Ciervo: saltos guiados por el tiempo hasta el contacto.} El ciervo no salta según la distancia, sino según el
+tiempo que falta para el contacto:
+\begin{equation}
+  \tau_c = \frac{d}{\max(\dot d^{-},\,\varepsilon)}, \qquad \text{salta si } \tau_c<0{,}8\text{ s} \;\vee\; d<0{,}12. \label{eq:tau}
+\end{equation}
+La dirección del salto se elige entre nueve candidatas $\vec u_k = \mathrm{Rot}(\phi_k)\,\hat{\vec r}$, con
+$\phi_k\in\{-90^\circ,-67{,}5^\circ,\dots,90^\circ\}$, maximizando el espacio libre en el punto de aterrizaje
+$\vec L_k = \vec q + V_s T_s \vec u_k$ y la distancia a la posición futura del perseguidor:
+\begin{equation}
+  k^\star = \argmax_k \;\Big[\,2\min\!\big(\ell(\vec L_k),\,m\big) + \big\lVert \vec L_k - (\vec p + \vec v_p T_s)\big\rVert\,\Big],\label{eq:salto}
+\end{equation}
+donde $\ell(\cdot)$ es la distancia al borde y $m=0{,}25$. Durante el salto ($T_s=0{,}45$\,s a $V_s=0{,}70$) el ciervo es intocable y
+pasa sobre los obstáculos. La fatiga se modela con una energía $E\in[0,1]$:
+\begin{equation}
+  E_{t+1}=\min(1,\,E_t+\rho\,\Delta t)\ \text{en el suelo},\qquad E\leftarrow E-c_s\ \text{al saltar (solo si } E\ge c_s),
+  \qquad s^*_{\text{ciervo}} = V_c\,(0{,}8+0{,}2E), \label{eq:energia}
+\end{equation}
+con $c_s=0{,}35$ y $\rho=0{,}06$\,s$^{-1}$: con la energía completa, el ciervo encadena dos saltos y luego necesita casi seis segundos para
+recuperar cada uno.
+
+\begin{intuicion}[: tau, quiebres y baterías]
+La regla \eqref{eq:tau} es la variable $\tau$ de Lee \cite{lee}: un conductor no frena por la distancia al auto de adelante, sino
+por el tiempo que falta para alcanzarlo, y los alcatraces pliegan las alas a un $\tau$ fijo antes de entrar al agua. El quiebre
+\eqref{eq:quiebre} es el de un wing de rugby: espera a que el defensor se comprometa y cambia de dirección hacia el lado que más le
+cuesta a ese defensor. La energía \eqref{eq:energia} funciona como una batería: saltar la descarga rápido y correr la recarga lento.
+\end{intuicion}
+
+\paragraph{Reglas del juego.} Hay captura si $d<0{,}035$ con la presa en el suelo. El conejo escapa si alcanza la
+madriguera, y cualquier presa escapa si se cumplen 15\,s (20\,s para el humano).
+
+%==========================================================
+\section{Métodos}
+
+\subsection{Colonia Artificial de Abejas}
+Sea $f:\R^D\to\R$ el costo por minimizar. La colonia mantiene $SN$ fuentes de alimento $\vec x_i\in\R^D$ y, en cada ciclo,
+recorre tres fases:
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{Empleadas.} Cada fuente genera una vecina a partir de otra fuente $k\neq i$ elegida al azar,
+\begin{equation}
+  v_{ij} = x_{ij} + \phi_{ij}\,(x_{ij}-x_{kj}),\qquad \phi_{ij}\sim\mathcal{U}(-1,1),\label{eq:vecina}
+\end{equation}
+y la reemplaza solo si mejora (selección voraz). Si no mejora, aumenta su contador de fallos $c_i$.
+\item \textbf{Observadoras.} Eligen fuentes con probabilidad proporcional a su aptitud,
+\begin{equation}
+  \mathrm{fit}_i=\frac{1}{1+f(\vec x_i)},\qquad P_i=\frac{\mathrm{fit}_i}{\sum_{n}\mathrm{fit}_n},\label{eq:ruleta}
+\end{equation}
+y aplican la misma búsqueda local sobre ellas.
+\item \textbf{Exploradoras.} Si $\max_i c_i>\text{limit}$, esa fuente se abandona y se reemplaza por una aleatoria.
+\end{enumerate}
+En la versión original, \eqref{eq:vecina} modifica una sola coordenada $j$. Para $D$ grande se usa la variante de Akay y
+Karaboga \cite{akay}, que modifica cada coordenada con probabilidad $MR$, y al menos una siempre:
+$v_{ij}=x_{ij}+\mathbb{1}[\,u_{ij}<MR\,]\,\phi_{ij}(x_{ij}-x_{kj})$. Nótese que el paso $\phi(x_{ij}-x_{kj})$ es
+\emph{autoadaptativo}: es grande cuando la población está dispersa y se achica a medida que converge.
+
+\begin{intuicion}[: un equipo de investigación]
+Las empleadas son investigadores que refinan su propia línea de trabajo. Las observadoras son el comité que reparte fondos:
+las líneas con mejores resultados reciben más atención \eqref{eq:ruleta}. Las exploradoras representan la decisión de
+abandonar una línea estancada y empezar algo nuevo. El equilibrio entre refinar lo bueno y probar lo nuevo es el dilema
+explotación-exploración de toda la optimización.
+\end{intuicion}
+
+\subsection{Forma 1: neuroevolución fuera de línea}
+\paragraph{Política.} Cada abeja codifica los parámetros $\vec x=\theta$ de una red con una capa oculta:
+\begin{equation}
+  \vec h=\tanh(W_1\vec o+\vec b_1),\quad \vec z=W_2\vec h+\vec b_2,\quad
+  \delta=\tfrac{\pi}{2}\tanh(z_1),\quad s^*=V_{\max}\,\sigma(z_2),\label{eq:red}
+\end{equation}
+donde $\vec o\in\R^{15}$ son las observaciones: vector y distancia a la presa, velocidad de la presa, si está en el aire, su
+energía, velocidad propia, vector a la madriguera, obstáculo más cercano y tipo de presa. Con 8 neuronas ocultas,
+$D=15\cdot 8+8+8\cdot 2+2=146$.
+
+\paragraph{Objetivo.} Para una persecución $\xi$ (posiciones iniciales y semilla de la presa) se define
+\begin{equation}
+  c(\theta;\xi)=\begin{cases} t_{\text{captura}}/T, & \text{si hay captura},\\[2pt] 1+2\,d_{\min}, & \text{si la presa escapa,}\end{cases}
+  \qquad c<1 \iff \text{captura}, \label{eq:costo}
+\end{equation}
+de modo que toda captura es mejor que cualquier escape, y entre los fracasos se premia haber estado más cerca. El objetivo
+real es el valor esperado $J(\theta)=\mathbb{E}_{\xi}[c(\theta;\xi)]$, que se aproxima por el promedio muestral
+\begin{equation}
+  \hat J_K(\theta)=\frac{1}{K}\sum_{k=1}^{K} c(\theta;\xi_k),\qquad K=30, \label{eq:saa}
+\end{equation}
+renovando el conjunto $\{\xi_k\}$ cada 25 ciclos (\emph{mini-batch}). Dentro de cada conjunto, todas las abejas enfrentan las
+mismas persecuciones (\emph{números aleatorios comunes}), lo que reduce la varianza al compararlas. Con $SN=30$, $MR=0{,}2$ y 600
+ciclos, el entrenamiento simula del orden de $600\times 2SN\times K\approx 1{,}1\times10^{6}$ persecuciones.
+
+\begin{intuicion}[: estudiar con muchos ensayos]
+Un estudiante que memoriza un solo ensayo saca puntaje perfecto en ese ensayo y falla en la prueba real. Renovar las
+persecuciones de \eqref{eq:saa} es practicar con ensayos distintos: el costo de cada ciclo es más ruidoso, pero lo que
+sobrevive en la colmena es lo que funciona en general. Comparar a todas las abejas con el mismo ensayo es como corregir a
+todos los alumnos con la misma prueba: así la comparación es justa.
+\end{intuicion}
+
+\subsection{Forma 2: ABC en línea como control predictivo}
+Cada $N_d=5$ pasos (0,2\,s), el perseguidor resuelve el problema de horizonte finito
+\begin{equation}
+  \vec u^\star_t=\argmin_{\vec u=(s,\delta)\,\in\,[0,V_{\max}]\times[-\frac{\pi}{2},\frac{\pi}{2}]}\;
+  \frac{1}{H}\sum_{h=1}^{H}\big\lVert \hat{\vec p}_{t+h}(\vec u)-\hat{\vec q}_{t+h}\big\rVert,\qquad H=15\ (0{,}6\text{ s}),\label{eq:mpc}
+\end{equation}
+donde $\hat{\vec p}$ se obtiene integrando \eqref{eq:s}--\eqref{eq:p} con $\theta^*=\hat\beta_{t+h}+\delta$, incluida la inercia y los
+obstáculos. La presa se predice a velocidad constante, con una media móvil exponencial que filtra los quiebres:
+\begin{equation}
+  \hat{\vec q}_{t+h}=\Pi_\Omega\!\left(\vec q_t+h\,\Delta t\,\bar{\vec v}_t\right),\qquad
+  \bar{\vec v}_{t+1}=\bar{\vec v}_t+\frac{\Delta t}{\tau_v}\,(\vec v_{q,t}-\bar{\vec v}_t),\quad \tau_v=0{,}5\text{ s}.\label{eq:pred}
+\end{equation}
+El problema \eqref{eq:mpc} se resuelve con 5 ciclos de ABC y $SN=10$ (unas 110 evaluaciones). Se aplica $\vec u^\star_t$ durante 0,2\,s y se
+vuelve a optimizar (\emph{horizonte deslizante}). La colmena se conserva entre decisiones, lo que equivale a partir de la
+solución anterior (\emph{warm start}).
+
+\begin{intuicion}[: manejar en la ciudad]
+Un conductor no planifica el viaje completo a cada instante: mira unos pocos metros adelante, imagina varias trayectorias
+posibles, elige la mejor y corrige el volante un momento después. Cada abeja es una de esas trayectorias imaginadas
+(Figura~\ref{fig:tray}). La predicción \eqref{eq:pred} es deliberadamente ingenua: supone que el otro auto sigue derecho.
+La fortaleza del método no está en predecir bien, sino en corregir seguido.
+\end{intuicion}
+
+%==========================================================
+\section{Diseño experimental}
+Los tres perseguidores se evalúan sobre las mismas 60 persecuciones de prueba, 30 con conejo y 30 con ciervo, nunca vistas en
+el entrenamiento, con idénticas posiciones iniciales y la misma secuencia aleatoria de quiebres y saltos. Como línea base se
+usa la persecución pura ($\delta=0$, $s^*\approx 0{,}34$). Se reportan la tasa de captura y el tiempo medio de captura,
+calculado solo sobre las persecuciones exitosas.
+
+\section{Resultados}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Conejo} & \multicolumn{2}{c}{Ciervo}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Perseguidor & Captura & Tiempo medio & Captura & Tiempo medio\\
+\midrule
+Directo ($\delta=0$) & 33\,\% & 1,4 s & 67\,\% & 9,7 s\\
+Red entrenada con ABC & 37\,\% & 1,6 s & \textbf{73\,\%} & \textbf{7,7 s}\\
+ABC en línea (MPC) & \textbf{63\,\%} & 1,9 s & 70\,\% & 10,4 s\\
+\bottomrule
+\end{tabular}
+\caption{Resultados en 60 persecuciones de prueba (30 por presa). El tiempo medio considera solo las capturas.}
+\label{tab:res}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_resultados.png}
+\caption{(a) Tasa de captura y (b) tiempo medio de captura por perseguidor y presa.}
+\label{fig:res}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_trayectorias.png}
+\caption{Trayectorias de los tres perseguidores (rojo) frente al mismo conejo (gris, discontinuo) y al mismo ciervo (café).
+Los círculos verdes son obstáculos y el círculo oscuro, la madriguera. La $\times$ marca la captura.}
+\label{fig:tray}
+\end{figure}
+
+%==========================================================
+\section{Discusión}
+\paragraph{Conejo: corregir rápido es mejor que predecir bien.} El controlador en línea casi duplica la tasa de captura de la
+persecución pura. Su predicción \eqref{eq:pred} falla precisamente en el quiebre, pero cada 0,2\,s vuelve a resolver
+\eqref{eq:mpc}, y su colmena incluye jugadas más lentas o más abiertas que reducen el radio efectivo de giro
+\eqref{eq:radio} y le permiten seguir el cambio de dirección en lugar de pasarse de largo (Figura~\ref{fig:tray}, arriba). La red
+entrenada apenas supera a la línea base: un quiebre con ángulo, duración y momento aleatorios es, por construcción, difícil de
+anticipar desde la experiencia.
+
+\paragraph{Ciervo: aprender la dinámica lenta.} La política neuroevolucionada captura al ciervo con más frecuencia y unos dos
+segundos antes que las alternativas. Ve la energía de la presa como observación, y su objetivo \eqref{eq:costo} integra
+persecuciones completas, de hasta 15\,s. Puede aprender así que perseguir cada salto desperdicia el giro y que conviene cerrar
+cuando la energía se agota. Esa dinámica ocurre en una escala de varios segundos, muy por encima del horizonte de 0,6\,s del
+controlador en línea.
+
+\begin{intuicion}[: instinto entrenado y deliberación]
+La red se parece a un instinto entrenado: responde de inmediato, con lo aprendido en miles de experiencias, y por eso capta
+patrones lentos como el cansancio del ciervo. El controlador en línea se parece a la deliberación consciente: no trae
+experiencia previa, pero piensa cada jugada en el momento, y por eso reacciona mejor a lo inesperado. Ninguno domina al otro
+en todas las presas.
+\end{intuicion}
+
+\paragraph{Costo computacional.} Los dos enfoques reparten el cómputo de forma opuesta. La neuroevolución concentra
+$\sim\!10^{6}$ persecuciones simuladas en el entrenamiento, y luego cada decisión cuesta una sola evaluación de la red. El control
+en línea no requiere entrenamiento, pero cada segundo de juego exige del orden de $5\times110\times15\approx 8\times10^{3}$ pasos
+de simulación.
+
+\paragraph{Limitaciones.} Los resultados provienen de una semilla y de 30 persecuciones por presa. Con ese tamaño, el
+intervalo de confianza del 95\,\% de una proporción es de aproximadamente $\pm18$ puntos porcentuales, por lo que solo la ventaja
+del controlador en línea frente al conejo (63\,\% frente a 33\,\%) es claramente mayor que el ruido. Además, la curva de costo de la
+neuroevolución no había convergido a los 600 ciclos.
+
+%==========================================================
+\section{Conclusiones y trabajo futuro}
+Un mismo algoritmo poblacional resolvió dos problemas de naturaleza distinta: una búsqueda en $\R^{146}$ realizada una vez, y
+una búsqueda en $\R^{2}$ repetida cinco veces por segundo. La comparación revela un compromiso entre \emph{aprender antes},
+que capta regularidades de largo plazo, y \emph{pensar en el momento}, que absorbe maniobras abruptas mediante replanificación.
+Se proponen tres extensiones:
+\begin{enumerate}\setlength\itemsep{1pt}
+\item un esquema híbrido, en el que la política neuronal sea la abeja inicial del control en línea;
+\item una evaluación con múltiples semillas y pruebas de significancia;
+\item la \emph{coevolución} depredador-presa, entrenando también a la presa con su propia colmena.
+\end{enumerate}
+
+\paragraph{Código.} La implementación, el entrenamiento en vivo y un simulador interactivo, con control de la presa por teclado,
+están en \url{https://github.com/SebaSRomanH/sistemas-bio-inspirados}, carpeta \texttt{persecucion-abc}.
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{akay} B.~Akay y D.~Karaboga. A modified Artificial Bee Colony algorithm for real-parameter optimization. \emph{Information Sciences}, 192:120--142, 2012.
+\bibitem{camacho} E.~F. Camacho y C.~Bordons. \emph{Model Predictive Control}. 2.ª ed., Springer, 2007.
+\bibitem{howland} H.~C. Howland. Optimal strategies for predator avoidance: the relative importance of speed and manoeuvrability. \emph{Journal of Theoretical Biology}, 47(2):333--350, 1974.
+\bibitem{humphries} D.~A. Humphries y P.~M. Driver. Protean defence by prey animals. \emph{Oecologia}, 5(4):285--302, 1970.
+\bibitem{karaboga} D.~Karaboga. \emph{An idea based on honey bee swarm for numerical optimization}. Technical Report TR06, Erciyes University, 2005.
+\bibitem{lee} D.~N. Lee. A theory of visual control of braking based on information about time-to-collision. \emph{Perception}, 5(4):437--459, 1976.
+\bibitem{stanley} K.~O. Stanley, J.~Clune, J.~Lehman y R.~Miikkulainen. Designing neural networks through neuroevolution. \emph{Nature Machine Intelligence}, 1:24--35, 2019.
+\bibitem{zarchan} P.~Zarchan. \emph{Tactical and Strategic Missile Guidance}. 6.ª ed., AIAA, 2012.
+\end{thebibliography}
+
+\end{document}
