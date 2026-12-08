@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot equilibrista: varilla con algoritmo genético</title>
+<style>
+  :root { --bg:#111418; --panel:#181d23; --borde:#2a313a; --texto:#e6e6e6; --tenue:#8a8f98;
+          --azul:#5DA9E9; --naranjo:#F2A541; --verde:#9BD17A; --rojo:#E8615A; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { padding:14px 16px 4px; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  header p { margin:0; color:var(--tenue); font-size:13px; }
+  main { display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(300px, 1fr); gap:14px; padding:12px 16px 24px; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:12px; }
+  canvas { width:100%; display:block; border-radius:6px; background:var(--bg); touch-action:manipulation; }
+  #escena { aspect-ratio: 2.2 / 1; }
+  #grafico, #evol { aspect-ratio: 3.2 / 1; margin-top:8px; }
+  .fila { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  button { background:#232a33; color:var(--texto); border:1px solid var(--borde); border-radius:7px; padding:8px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--azul); }
+  button.prim { background:#1f3a55; border-color:var(--azul); }
+  button:disabled { opacity:.5; cursor:default; }
+  .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; font-variant-numeric:tabular-nums; }
+  @media (max-width: 520px) { .stats { grid-template-columns:repeat(2, 1fr); } }
+  .stat { background:var(--bg); border-radius:6px; padding:6px 8px; }
+  .stat b { display:block; font-size:16px; }
+  .stat span { color:var(--tenue); font-size:11px; }
+  h2 { font-size:15px; margin:0 0 6px; }
+  .nota { color:var(--tenue); font-size:12px; margin:6px 0 0; }
+  .pieza { display:grid; grid-template-columns: 1fr auto; gap:2px 10px; margin:10px 0; }
+  .pieza label { font-weight:600; }
+  .pieza .valor { font-variant-numeric:tabular-nums; color:var(--azul); text-align:right; min-width:64px; }
+  .pieza .valor.off { color:var(--rojo); }
+  .pieza input { grid-column: 1 / 3; width:100%; accent-color:var(--azul); }
+  .pieza small { grid-column: 1 / 3; color:var(--tenue); font-size:12px; }
+  .formula { background:var(--bg); border-radius:6px; padding:8px; font:12px/1.5 ui-monospace, Menlo, monospace; overflow-x:auto; white-space:nowrap; }
+  select { background:#232a33; color:var(--texto); border:1px solid var(--borde); border-radius:7px; padding:7px; font:inherit; }
+  .leyenda { display:flex; gap:14px; font-size:12px; color:var(--tenue); margin-top:4px; flex-wrap:wrap; }
+  .leyenda i { display:inline-block; width:12px; height:3px; vertical-align:middle; margin-right:5px; }
+  #estado { font-size:13px; margin-top:8px; min-height:1.4em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Robot equilibrista: levantar y equilibrar una varilla</h1>
+  <p>Controlador: red neuronal 5-8-1 evolucionada con un algoritmo genético. La red elige la aceleración y el motor la consigue variando el voltaje. Sebastián Román · Sistemas Bio-Inspirados · desarrollado con Claude. Informe: <a style="color:#5DA9E9" href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/blob/main/robot-varilla-ag/Informe_varilla_AG_conceptual.pdf">conceptual</a> · <a style="color:#5DA9E9" href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/blob/main/robot-varilla-ag/Informe_varilla_AG_teorico.pdf">teórico</a>.</p>
+</header>
+<main>
+  <section class="panel">
+    <canvas id="escena"></canvas>
+    <div class="stats">
+      <div class="stat"><b id="sTh">-</b><span>ángulo θ (90° = vertical)</span></div>
+      <div class="stat"><b id="sA">-</b><span>aceleración (m/s²)</span></div>
+      <div class="stat"><b id="sV">-</b><span>voltaje del motor (V)</span></div>
+      <div class="stat"><b id="sG">-</b><span>G del episodio (8 s)</span></div>
+    </div>
+    <canvas id="grafico"></canvas>
+    <div class="leyenda"><span><i style="background:var(--azul)"></i>θ − 90° (0 = vertical)</span><span><i style="background:var(--rojo)"></i>voltaje</span></div>
+    <div class="fila">
+      <button class="prim" id="bReiniciar">Reiniciar colgando</button>
+      <button id="bEmpujon">Empujón</button>
+      <button id="bPausa">Pausa</button>
+    </div>
+    <div class="pieza">
+      <label for="rL">Largo de la varilla</label><span class="valor" id="vL"></span>
+      <input type="range" id="rL" min="0.3" max="1.2" step="0.05" value="0.6">
+      <small>El controlador se entrenó con 0,60 m. Prueba qué pasa con otros largos.</small>
+    </div>
+    <p class="nota">Toca la escena (o presiona la barra espaciadora) para dar un empujón: a la izquierda del robot empuja hacia la izquierda y a la derecha, hacia la derecha.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Piezas de la función de ganancia G</h2>
+    <p class="nota" style="margin-top:0">Cada perilla escala una pieza de G entre 0 (apagada) y 1 (peso completo). Luego pulsa <b>Entrenar</b> y el algoritmo genético evoluciona un controlador nuevo, aquí en el navegador, con esa G.</p>
+    <div id="piezas"></div>
+    <div class="formula" id="formula"></div>
+    <div class="fila">
+      <button class="prim" id="bEntrenar">Entrenar con esta G</button>
+      <select id="selGen" aria-label="generaciones">
+        <option value="150">150 generaciones</option>
+        <option value="300" selected>300 generaciones</option>
+        <option value="500">500 generaciones</option>
+      </select>
+      <button id="bOriginal">Controlador original</button>
+    </div>
+    <div id="estado"></div>
+    <canvas id="evol"></canvas>
+    <div class="leyenda"><span><i style="background:var(--naranjo)"></i>mejor G por generación</span><span><i style="background:var(--tenue)"></i>G media</span></div>
+    <p class="nota">Ideas: apaga el <b>premio vertical</b> y el <b>castigo al giro</b> y verás aparecer el "molinete"; apaga el <b>castigo por choque</b> y el robot se arriesga a llegar al final del riel. Como el AG es estocástico, a veces conviene entrenar dos veces.</p>
+  </section>
+</main>
+
+<script>
+// ===================== Parámetros (idénticos al notebook) =====================
+const PRE = [0.177836, 1.568163, 2.325478, -0.905294, -1.307028, 1.771344, -0.461844, 1.26121, 1.036669, -1.494196, -3.239024, 3.659999, 0.057321, 0.21761, -1.029655, 1.145405, -0.05978, 0.603083, 0.801611, -2.644973, -2.016897, 0.43355, 1.407215, 0.06011, -4.121169, 1.949528, -3.937592, 0.980506, -1.126802, 2.472306, 2.277064, 1.069156, -2.680942, 0.566313, -0.612327, 0.901877, -2.870265, 0.688778, 0.623791, -0.975842, -2.88518, 0.684782, 1.587458, 0.936168, -0.431737, -0.36753, 0.286493, 3.771642, 2.605841, -2.058288, 5.392789, 4.106183, 1.049875, 0.766305, -1.313236, -0.987535, 0.145059];
+const g = 9.81, B = 0.05, X_LIM = 1.5, DT = 0.01, T = 8.0;
+const A_MAX = 12, V_MAX = 12, K_V = 0.25, TAU_M = 0.1;
+const SIGMA = 12 * Math.PI / 180;
+const BASE = { altura: 1, vert: 1.0, giro: 0.01, centro: 0.05, choque: 2.0 };
+const NIN = 5, H = 8, NP = NIN * H + H + H + 1;
+const INIC = [-93, -90, -85].map(d => d * Math.PI / 180);
+
+const PIEZAS = [
+  { k: 'altura', nombre: 'Altura (1 + sin θ)/2', ayuda: 'Rampa suave: premia subir la varilla aunque aún no llegue arriba.' },
+  { k: 'vert',   nombre: 'Premio a los 90°', ayuda: 'Torre estrecha (σ = 12°): distingue estar vertical de estar solo inclinada.' },
+  { k: 'giro',   nombre: 'Castigo al giro θ̇²', ayuda: 'Evita el "molinete": hacer girar la varilla para pasar muchas veces por 90°.' },
+  { k: 'centro', nombre: 'Castigo por alejarse del centro', ayuda: 'Mantiene al robot lejos de los bordes del riel.' },
+  { k: 'choque', nombre: 'Castigo por chocar', ayuda: 'Pierde lo que quedaba del episodio si llega al final del riel.' },
+];
+const escala = { altura: 1, vert: 1, giro: 1, centro: 1, choque: 1 };
+const pesosG = () => ({ altura: BASE.altura * escala.altura, vert: BASE.vert * escala.vert, giro: BASE.giro * escala.giro,
+                         centro: BASE.centro * escala.centro, choque: BASE.choque * escala.choque });
+
+// ===================== Red neuronal y física =====================
+function red(P, o, s0, s1, s2, s3, s4) {
+  let out = P[o + NP - 1];
+  for (let j = 0; j < H; j++) {
+    let z = P[o + NIN * H + j];
+    z += s0 * P[o + j] + s1 * P[o + H + j] + s2 * P[o + 2 * H + j] + s3 * P[o + 3 * H + j] + s4 * P[o + 4 * H + j];
+    out += Math.tanh(z) * P[o + NIN * H + H + j];
+  }
+  return Math.tanh(out);
+}
+const desvio = th => { let d = (th - Math.PI / 2 + Math.PI) % (2 * Math.PI); if (d < 0) d += 2 * Math.PI; return d - Math.PI; };
+
+function paso(st, P, o, L) {
+  const aRef = A_MAX * red(P, o, Math.sin(st.th), Math.cos(st.th), st.w / 10, st.x / X_LIM, st.v / 3);
+  const V = Math.max(-V_MAX, Math.min(V_MAX, (TAU_M * aRef + st.v) / K_V));
+  const a = (K_V * V - st.v) / TAU_M;
+  const alfa = 1.5 / L * (-g * Math.cos(st.th) + a * Math.sin(st.th)) - B * st.w;
+  st.v += a * DT; st.x += st.v * DT; st.w += alfa * DT; st.th += st.w * DT;
+  st.a = a; st.V = V;
+}
+function recompensa(st, W) {
+  const d = desvio(st.th);
+  return W.altura * (1 + Math.sin(st.th)) / 2 + W.vert * Math.exp(-((d / SIGMA) ** 2))
+       - W.giro * st.w * st.w - W.centro * (st.x / X_LIM) ** 2;
+}
+function episodio(P, o, th0, W) {
+  const st = { th: th0, w: 0, x: 0, v: 0, a: 0, V: 0 }; let G = 0; const n = Math.round(T / DT);
+  for (let k = 0; k < n; k++) {
+    paso(st, P, o, 0.6);
+    G += recompensa(st, W) * DT / T;
+    if (Math.abs(st.x) > X_LIM) { G -= W.choque * (1 - k * DT / T); break; }
+  }
+  return G;
+}
+
+// ===================== Algoritmo genético en el navegador =====================
+function gauss(rng) { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let entrenando = false;
+function entrenar() {
+  if (entrenando) return;
+  entrenando = true; bEntrenar.disabled = true;
+  const W = pesosG(), POB = 150, GENS = +selGen.value, K = 3, ALFA = 0.3, PM = 0.15, S0 = 0.5, ELITE = 2;
+  const rng = mulberry((Math.random() * 1e9) | 0);
+  let P = new Float64Array(POB * NP); for (let i = 0; i < P.length; i++) P[i] = gauss(rng);
+  const evaluar = P => { const F = new Float64Array(POB); for (let i = 0; i < POB; i++) { let s = 0; for (const th0 of INIC) s += episodio(P, i * NP, th0, W); F[i] = s / INIC.length; } return F; };
+  let F = evaluar(P); const hist = { mejor: [], media: [] }; let gen = 0; const t0 = performance.now();
+  const registrar = () => { let m = -1e9, s = 0; for (const f of F) { m = Math.max(m, f); s += f; } hist.mejor.push(m); hist.media.push(s / POB); };
+  registrar();
+  function generacion() {
+    const sig = S0 * (1 - gen / GENS) + 0.05;
+    const orden = [...F.keys()].sort((i, j) => F[j] - F[i]);
+    const Q = new Float64Array(POB * NP);
+    for (let e = 0; e < ELITE; e++) Q.set(P.subarray(orden[e] * NP, orden[e] * NP + NP), e * NP);
+    const torneo = () => { let b = -1; for (let t = 0; t < K; t++) { const c = (rng() * POB) | 0; if (b < 0 || F[c] > F[b]) b = c; } return b * NP; };
+    for (let h = ELITE; h < POB; h++) {
+      const p = torneo(), q = torneo();
+      for (let j = 0; j < NP; j++) {
+        const lo = Math.min(P[p + j], P[q + j]), hi = Math.max(P[p + j], P[q + j]), d = hi - lo;
+        let v = lo - ALFA * d + rng() * (d + 2 * ALFA * d);
+        if (rng() < PM) v += sig * gauss(rng);
+        Q[h * NP + j] = v;
+      }
+    }
+    P = Q; F = evaluar(P); gen++; registrar();
+    let ib = 0; for (let i = 1; i < POB; i++) if (F[i] > F[ib]) ib = i;
+    dibujarEvol(hist, GENS);
+    estado.textContent = `Generación ${gen}/${GENS} · mejor G = ${hist.mejor[gen].toFixed(3)} · ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+    if (gen % 25 === 0 || gen === GENS) { controlador = P.slice(ib * NP, ib * NP + NP); nombreCtrl = `entrenado (gen ${gen})`; reiniciar(); }
+    if (gen < GENS) setTimeout(generacion, 0);
+    else {
+      entrenando = false; bEntrenar.disabled = false;
+      const ok = hist.mejor[gen];
+      estado.textContent = `Listo: ${GENS} generaciones en ${((performance.now() - t0) / 1000).toFixed(0)} s · mejor G = ${ok.toFixed(3)}. Mira la animación: es el campeón.`;
+    }
+  }
+  estado.textContent = 'Generación 0…'; setTimeout(generacion, 30);
+}
+
+// ===================== Simulación en vivo =====================
+let controlador = Float64Array.from(PRE), nombreCtrl = 'original (notebook)';
+let st, tSim, Gep, vivo, pausa = false, Lvar = 0.6, traza = [], hist = [], golpe = 0;
+function reiniciar() { st = { th: -Math.PI / 2, w: 0, x: 0, v: 0, a: 0, V: 0 }; tSim = 0; Gep = 0; vivo = true; traza = []; hist = []; }
+function empujon(dir) { st.w += dir * 3; golpe = 0.4; if (!vivo) return; }
+
+const escena = document.getElementById('escena'), cx = escena.getContext('2d');
+const grafico = document.getElementById('grafico'), gx = grafico.getContext('2d');
+const evol = document.getElementById('evol'), ex = evol.getContext('2d');
+function ajustar(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); return [r.width, r.height]; }
+let dimE, dimG, dimV;
+function redimensionar() { dimE = ajustar(escena); dimG = ajustar(grafico); dimV = ajustar(evol); dibujarEvol(ultimoHist, ultimoGens); }
+window.addEventListener('resize', redimensionar);
+
+function dibujarEscena() {
+  const [w, h] = dimE, m = w / (2 * X_LIM + 0.8), ox = w / 2, oy = h * 0.55;
+  cx.clearRect(0, 0, w, h);
+  cx.strokeStyle = '#2a313a'; cx.lineWidth = 1; cx.setLineDash([3, 4]);
+  cx.beginPath(); cx.moveTo(ox, 6); cx.lineTo(ox, h - 6); cx.stroke(); cx.setLineDash([]);
+  cx.strokeStyle = '#8a8f98'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(ox - X_LIM * m, oy + 10); cx.lineTo(ox + X_LIM * m, oy + 10); cx.stroke();
+  cx.strokeStyle = '#E8615A'; cx.lineWidth = 5;
+  for (const s of [-1, 1]) { cx.beginPath(); cx.moveTo(ox + s * X_LIM * m, oy - 4); cx.lineTo(ox + s * X_LIM * m, oy + 18); cx.stroke(); }
+  const px = ox + st.x * m;
+  const tx = px + Lvar * Math.cos(st.th) * m, ty = oy - Lvar * Math.sin(st.th) * m;
+  traza.push([tx, ty]); if (traza.length > 60) traza.shift();
+  cx.strokeStyle = 'rgba(242,165,65,0.25)'; cx.lineWidth = 1.5; cx.beginPath();
+  traza.forEach(([a, b], i) => i ? cx.lineTo(a, b) : cx.moveTo(a, b)); cx.stroke();
+  cx.fillStyle = '#5DA9E9'; cx.fillRect(px - 0.14 * m, oy - 0.05 * m, 0.28 * m, 0.1 * m + 6);
+  cx.fillStyle = '#111418'; for (const s of [-1, 1]) { cx.beginPath(); cx.arc(px + s * 0.08 * m, oy + 0.05 * m + 6, 5, 0, 7); cx.fill(); }
+  cx.strokeStyle = '#F2A541'; cx.lineWidth = 7; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(px, oy); cx.lineTo(tx, ty); cx.stroke();
+  cx.fillStyle = '#e6e6e6'; cx.beginPath(); cx.arc(px, oy, 4, 0, 7); cx.fill();
+  // flecha de aceleración
+  const fa = st.a / A_MAX * 0.5 * m;
+  if (Math.abs(fa) > 2) { cx.strokeStyle = '#9BD17A'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(px, oy + 0.18 * m + 10); cx.lineTo(px + fa, oy + 0.18 * m + 10);
+    cx.lineTo(px + fa - Math.sign(fa) * 7, oy + 0.18 * m + 5); cx.moveTo(px + fa, oy + 0.18 * m + 10); cx.lineTo(px + fa - Math.sign(fa) * 7, oy + 0.18 * m + 15); cx.stroke(); }
+  cx.fillStyle = '#8a8f98'; cx.font = '12px system-ui';
+  cx.fillText(`t = ${tSim.toFixed(1)} s · controlador ${nombreCtrl}`, 8, 16);
+  if (golpe > 0) { cx.fillStyle = '#E8615A'; cx.fillText('empujón', px - 22, ty - 10); }
+  if (!vivo) { cx.fillStyle = '#E8615A'; cx.font = '600 15px system-ui'; cx.fillText('Chocó con el final del riel', ox - 95, 40); }
+}
+function dibujarGrafico() {
+  const [w, h] = dimG; gx.clearRect(0, 0, w, h);
+  gx.strokeStyle = '#2a313a'; gx.lineWidth = 1; gx.beginPath(); gx.moveTo(0, h / 2); gx.lineTo(w, h / 2); gx.stroke();
+  const N = 800, x0 = w - hist.length / N * w;
+  const linea = (f, col) => { gx.strokeStyle = col; gx.lineWidth = 1.5; gx.beginPath(); let prev = null;
+    hist.forEach((p, i) => { const y = f(p); const X = x0 + i / N * w; if (prev === null || Math.abs(y - prev) > h * 0.6) gx.moveTo(X, y); else gx.lineTo(X, y); prev = y; }); gx.stroke(); };
+  linea(p => h / 2 - p[0] / 180 * (h / 2 - 3), '#5DA9E9');
+  linea(p => h / 2 - p[1] / V_MAX * (h / 2 - 3), 'rgba(232,97,90,0.8)');
+  gx.fillStyle = '#8a8f98'; gx.font = '11px system-ui'; gx.fillText('+180° / +12 V', 4, 11); gx.fillText('−180° / −12 V', 4, h - 4);
+}
+let ultimoHist = null, ultimoGens = 1;
+function dibujarEvol(hh, gens) {
+  ultimoHist = hh; ultimoGens = gens; if (!dimV) return;
+  const [w, h] = dimV; ex.clearRect(0, 0, w, h);
+  if (!hh) { ex.fillStyle = '#8a8f98'; ex.font = '12px system-ui'; ex.fillText('Aquí aparece la evolución de G cuando entrenes.', 8, h / 2); return; }
+  const todos = hh.mejor.concat(hh.media); let lo = Math.min(...todos), hi = Math.max(...hh.mejor); if (hi - lo < 1e-6) hi = lo + 1;
+  lo = Math.max(lo, hi - 2.5);
+  const Y = v => h - 6 - (Math.max(v, lo) - lo) / (hi - lo) * (h - 18), X = i => 30 + i / gens * (w - 36);
+  ex.strokeStyle = '#2a313a'; ex.beginPath(); ex.moveTo(30, 6); ex.lineTo(30, h - 6); ex.lineTo(w - 6, h - 6); ex.stroke();
+  for (const [arr, col] of [[hh.media, '#8a8f98'], [hh.mejor, '#F2A541']]) { ex.strokeStyle = col; ex.lineWidth = 1.6; ex.beginPath(); arr.forEach((v, i) => i ? ex.lineTo(X(i), Y(v)) : ex.moveTo(X(i), Y(v))); ex.stroke(); }
+  ex.fillStyle = '#8a8f98'; ex.font = '11px system-ui'; ex.fillText(hi.toFixed(2), 0, 14); ex.fillText(lo.toFixed(2), 0, h - 6);
+}
+
+function bucle() {
+  if (!pausa) {
+    for (let k = 0; k < 2; k++) {     // 2 pasos de 10 ms por cuadro ≈ tiempo real a 50 fps
+      if (vivo) {
+        paso(st, controlador, 0, Lvar);
+        if (tSim < T) Gep += recompensa(st, pesosG()) * DT / T;
+        if (Math.abs(st.x) > X_LIM) { vivo = false; st.x = Math.sign(st.x) * X_LIM; if (tSim < T) Gep -= pesosG().choque * (1 - tSim / T); }
+      } else {                         // sin control: la varilla cae libre con el robot detenido
+        st.v = 0; st.a = 0; st.V = 0;
+        const alfa = 1.5 / Lvar * (-g * Math.cos(st.th)) - B * st.w; st.w += alfa * DT; st.th += st.w * DT;
+      }
+      tSim += DT; golpe = Math.max(0, golpe - DT);
+      hist.push([desvio(st.th) * 180 / Math.PI, st.V]); if (hist.length > 800) hist.shift();
+    }
+    sTh.textContent = ((st.th * 180 / Math.PI % 360 + 540) % 360 - 180).toFixed(1) + '°';
+    sA.textContent = st.a.toFixed(1); sV.textContent = st.V.toFixed(1);
+    sG.textContent = tSim < T ? '…' + Gep.toFixed(3) : Gep.toFixed(3);
+  }
+  dibujarEscena(); dibujarGrafico(); requestAnimationFrame(bucle);
+}
+
+// ===================== Controles =====================
+const $ = id => document.getElementById(id);
+const sTh = $('sTh'), sA = $('sA'), sV = $('sV'), sG = $('sG'), estado = $('estado'), selGen = $('selGen'), bEntrenar = $('bEntrenar');
+const contPiezas = $('piezas');
+PIEZAS.forEach(p => {
+  const d = document.createElement('div'); d.className = 'pieza';
+  d.innerHTML = `<label for="r_${p.k}">${p.nombre}</label><span class="valor" id="v_${p.k}"></span>
+    <input type="range" id="r_${p.k}" min="0" max="1" step="0.05" value="1"><small>${p.ayuda}</small>`;
+  contPiezas.appendChild(d);
+  const r = d.querySelector('input'), v = d.querySelector('.valor');
+  const act = () => { escala[p.k] = +r.value; v.textContent = +r.value === 0 ? 'apagada' : (+r.value).toFixed(2); v.classList.toggle('off', +r.value === 0); formula(); };
+  r.addEventListener('input', act); act();
+});
+function formula() {
+  const W = pesosG(), f = x => x.toPrecision(2);
+  $('formula').innerHTML = `G = media[ ${f(W.altura)}·altura + ${f(W.vert)}·premio90° − ${f(W.giro)}·θ̇² − ${f(W.centro)}·(x/1,5)² ] − ${f(W.choque)}·choque`;
+}
+$('bReiniciar').onclick = reiniciar;
+$('bEmpujon').onclick = () => empujon(Math.random() < 0.5 ? -1 : 1);
+$('bPausa').onclick = e => { pausa = !pausa; e.target.textContent = pausa ? 'Continuar' : 'Pausa'; };
+$('bOriginal').onclick = () => { controlador = Float64Array.from(PRE); nombreCtrl = 'original (notebook)'; reiniciar(); };
+bEntrenar.onclick = entrenar;
+const rL = $('rL'), vL = $('vL');
+rL.oninput = () => { Lvar = +rL.value; vL.textContent = Lvar.toFixed(2) + ' m'; traza = []; }; rL.oninput();
+escena.addEventListener('pointerdown', e => {
+  const r = escena.getBoundingClientRect(), m = r.width / (2 * X_LIM + 0.8);
+  const xr = r.left + r.width / 2 + st.x * m; empujon(e.clientX < xr ? 1 : -1);
+});
+window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); empujon(Math.random() < 0.5 ? -1 : 1); } });
+
+reiniciar(); redimensionar(); requestAnimationFrame(bucle);
+</script>
+</body>
+</html>

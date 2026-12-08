@@ -1,0 +1,196 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{preambulo}
+
+\begin{document}
+\encabezado{¿Puede un algoritmo genético replicar una voz?}{Ajuste de un sintetizador fuente-filtro a vocales sostenidas}{Replicar una voz con AG}
+
+\begin{resumenbox}
+\textbf{Resumen.} Se estudia si un algoritmo genético (AG) puede ajustar un sintetizador físico de voz hasta que suene como una
+persona. El sintetizador sigue el modelo fuente-filtro: un tren de pulsos glotales, cinco resonadores que representan los formantes
+del tracto vocal y la radiación de los labios. Sus 17 parámetros forman el genoma. La aptitud compara el espectro mel promedio del
+sonido sintético con el de la grabación y agrega el error de tono. Las vocales se graban directamente desde Google Colab. Para validar
+el método se usa una voz de ejemplo con parámetros conocidos: en las cinco vocales, el AG recupera $F_1$, $F_2$ y $F_3$ con un error
+medio de 0,5\,\%, frente al 4,4\,\% de la predicción lineal (LPC), el método clásico de los fonetistas. Con el mismo número de
+evaluaciones, el AG alcanza un costo final menor que la Colonia Artificial de Abejas (0,41 frente a 0,58).
+
+\smallskip
+\textbf{Palabras clave:} algoritmo genético, síntesis de voz, modelo fuente-filtro, formantes, problemas inversos.
+\end{resumenbox}
+
+%==========================================================
+\section{Introducción}
+Los sistemas actuales de clonación de voz usan redes neuronales entrenadas con miles de horas de audio. Este trabajo aborda la
+pregunta con el enfoque opuesto: un modelo \emph{físico} de pocos parámetros y una metaheurística que solo puede escuchar el
+resultado y compararlo. Es un \emph{problema inverso}: se conoce el sonido y se buscan las causas. El objetivo no es una clonación
+completa, sino responder qué parte de una voz puede capturar un AG \cite{holland} con un sintetizador interpretable, y qué parte no.
+
+%==========================================================
+\section{El modelo fuente-filtro}
+La voz se produce en dos etapas independientes \cite{fant}. Las cuerdas vocales se abren y cierran periódicamente y generan un sonido
+rico en armónicos, la \emph{fuente}. El tracto vocal, formado por garganta, boca y labios, actúa como un \emph{filtro} que realza
+algunas frecuencias, los \emph{formantes}. En frecuencia, la voz es el producto de ambas etapas:
+\begin{equation}
+  S(f) = G(f)\,H(f)\,R(f), \label{eq:fuente-filtro}
+\end{equation}
+donde $G$ es la fuente glotal, $H$ el tracto vocal y $R$ la radiación de los labios.
+
+\begin{intuicion}[: la trompeta]
+Los labios del trompetista zumban, y el tubo y la campana deciden cómo suena ese zumbido. Hablar es igual: las cuerdas vocales zumban
+casi igual para todas las vocales, y lo que distingue una ``a'' de una ``i'' es la forma del tubo. Al mover la lengua, cambian sus
+resonancias, como botellas con distinta cantidad de agua.
+\end{intuicion}
+
+\paragraph{Fuente.} En cada período de duración $1/f_0$, el flujo glotal sigue el pulso KLGLOTT88 \cite{klatt}, $u(\tau)=\frac{27}{4}\tau^2(1-\tau)$,
+durante la fracción abierta $\tau\in[0,1)$, que ocupa una proporción OQ del período. La excitación efectiva es su derivada. Se agregan
+\emph{jitter} (irregularidad del período), \emph{shimmer} (irregularidad de la amplitud), una inclinación espectral (\emph{tilt}) y ruido
+de aspiración.
+
+\paragraph{Filtro.} Cada formante $k$ es un resonador de segundo orden con frecuencia $F_k$ y ancho de banda $B_k$:
+\begin{equation}
+  H_k(z) = \frac{1+a_1+a_2}{1+a_1z^{-1}+a_2z^{-2}},\qquad r=e^{-\pi B_k/f_s},\quad a_1=-2r\cos\frac{2\pi F_k}{f_s},\quad a_2=r^2. \label{eq:resonador}
+\end{equation}
+Se usan cinco en cascada, seguidos de la radiación de los labios, modelada como una derivada. Un último parámetro, el piso de ruido,
+representa el ruido de fondo del micrófono y de la sala.
+
+\ifteorico
+Los polos de \eqref{eq:resonador} son $z=re^{\pm i2\pi F_k/f_s}$. La distancia $1-r\approx\pi B_k/f_s$ al círculo unitario fija el ancho de
+banda a $-3$\,dB: resonancias angostas (paredes duras) tienen polos muy cerca del círculo. El numerador $1+a_1+a_2$ normaliza la
+ganancia en $f=0$, de modo que cambiar $F_k$ no altera el nivel en las frecuencias bajas.
+\fi
+
+\paragraph{Genoma.} Los 17 parámetros $(f_0,\text{jitter},\text{shimmer},\text{OQ},\text{tilt},\text{ruido},F_{1..5},B_{1..5},\text{piso})$
+se codifican en $[0,1]^{17}$ y se escalan a rangos plausibles para voces humanas, por ejemplo $f_0\in[70,300]$\,Hz y $F_1\in[200,1000]$\,Hz.
+Al decodificar, los formantes se ordenan para que $F_1<F_2<\dots<F_5$.
+
+%==========================================================
+\section{Medir el parecido}
+Comparar las ondas muestra a muestra no sirve, porque dos sonidos idénticos al oído pueden estar desfasados. La aptitud imita al oído:
+se calcula el espectro en ventanas de 64\,ms, se agrupa en 64 bandas en escala mel (fina en los graves y gruesa en los agudos, como la
+cóclea), se promedia en el tiempo, se pasa a decibeles y se le resta su media para ignorar el volumen. El costo es
+\begin{equation}
+  J(\vec g) = \frac{1}{64}\sum_{m=1}^{64}\big|M_{\text{sint}}(m)-M_{\text{obj}}(m)\big|
+  \;+\; \lambda\,\Big|\log_2\frac{f_0^{\text{sint}}}{f_0^{\text{obj}}}\Big|,\qquad \lambda=8, \label{eq:J}
+\end{equation}
+donde el segundo término mide el error de tono en octavas. Un costo $J=1$ significa que, en promedio, el sintetizador está a 1\,dB del
+espectro objetivo en cada banda. El tono objetivo se estima por autocorrelación, como la mediana sobre ventanas.
+
+\begin{intuicion}[: comparar huellas, no fotos]
+Dos fotos de la misma persona pueden diferir en cada pixel. Una huella dactilar, en cambio, captura lo que la identifica. El espectro
+mel promedio es la ``huella'' del timbre: conserva dónde están las resonancias e ignora la fase y el volumen.
+\end{intuicion}
+
+\ifteorico
+\paragraph{Identificabilidad.} $J$ depende de $\vec g$ solo a través del espectro promedio. Los parámetros que casi no lo modifican,
+como el \emph{jitter} y el \emph{shimmer}, no son identificables: hay una variedad casi plana de soluciones con el mismo $J$. Se espera
+recuperar bien $f_0$ y los formantes, y mal los parámetros de textura.
+\fi
+
+%==========================================================
+\section{El algoritmo genético}
+Población de 60 genomas uniformes en $[0,1]^{17}$; 150 generaciones; selección por torneo de tamaño 3; elitismo de 2; cruce
+BLX-$\alpha$ con $\alpha=0{,}3$; y mutación gaussiana con probabilidad 0,15 por gen y desviación que decae de 0,12 a 0,01. Cada vocal se
+evoluciona por separado con 9060 evaluaciones, unos 18\,s. Como referencia independiente, los formantes se estiman también con LPC de
+orden 18 \cite{makhoul}, que no interviene en la optimización.
+
+\begin{intuicion}[: un coro de robots]
+Cada individuo es un robot con un tracto vocal inventado. Los que suenan más parecido a la grabación tienen hijos que mezclan las
+formas de boca de sus padres, con pequeñas mutaciones. Generación tras generación, el coro converge a la voz objetivo.
+\end{intuicion}
+
+%==========================================================
+\section{Resultados}
+Las vocales se graban desde el navegador en Colab, con la cancelación de eco y el control automático de ganancia desactivados. Para
+validar el método, los resultados que siguen usan una voz de ejemplo generada con parámetros conocidos ($f_0=118$\,Hz) más ruido de
+sala, de modo que se puede comparar con la respuesta verdadera.
+
+\paragraph{Ajuste espectral.} Los costos finales van de 0,28 (``o'') a 0,44 (``a''): el espectro sintético queda a menos de medio
+decibel del objetivo en promedio (Figura~\ref{fig:esp}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_espectros.png}
+\caption{Espectro mel promedio de la grabación (azul) y del mejor individuo del AG (naranjo) para cada vocal.}
+\label{fig:esp}
+\end{figure}
+
+\paragraph{Formantes y parámetros.} La Tabla~\ref{tab:form} compara los formantes verdaderos con los del AG y con los de LPC. En las
+cinco vocales, el error medio de $F_1$, $F_2$ y $F_3$ es de 0,5\,\% para el AG y de 4,4\,\% para LPC. La diferencia mayor está en $F_1$
+de las vocales cerradas: en la ``i'', LPC estima 352\,Hz para un valor real de 300\,Hz, y el AG, 301\,Hz. En la vocal ``a'', el AG recupera
+$f_0$ con un error de 0,03\,\%, $F_1$–$F_4$ con errores de 1\,\% o menos y la fracción de apertura glotal con un error de 1,2\,\%.
+El \emph{jitter} y el \emph{shimmer}, en cambio, quedan con errores de 43\,\% y 16\,\%.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{c ccc ccc ccc}
+\toprule
+& \multicolumn{3}{c}{$F_1$ (Hz)} & \multicolumn{3}{c}{$F_2$ (Hz)} & \multicolumn{3}{c}{$F_3$ (Hz)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Vocal & real & AG & LPC & real & AG & LPC & real & AG & LPC\\
+\midrule
+a & 730 & 723 & 747 & 1260 & 1263 & 1275 & 2550 & 2549 & 2555\\
+e & 470 & 472 & 497 & 1850 & 1844 & 1830 & 2600 & 2603 & 2584\\
+i & 300 & 301 & 352 & 2250 & 2250 & 2229 & 2950 & 2976 & 2929\\
+o & 500 & 496 & 530 & 900 & 890 & 923 & 2450 & 2475 & 2419\\
+u & 330 & 332 & 385 & 780 & 779 & 823 & 2350 & 2349 & 2280\\
+\bottomrule
+\end{tabular}
+\caption{Formantes de la voz de ejemplo: valor verdadero, estimación del AG y estimación por LPC.}
+\label{tab:form}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_triangulo_comp.png}
+\caption{(a) Triángulo vocálico $F_1$–$F_2$ con los ejes invertidos, como la posición de la lengua: la ``i'' adelante y arriba, la ``u''
+atrás y arriba, la ``a'' abajo. (b) Mejor costo en función de las voces evaluadas para el AG y para ABC, con tres semillas cada uno.}
+\label{fig:tri}
+\end{figure}
+
+\paragraph{AG frente a ABC.} Con el mismo presupuesto de 9060 evaluaciones sobre la vocal ``a'', el AG termina con $J=0{,}41\pm0{,}06$ y la
+Colonia Artificial de Abejas, en su variante con tasa de modificación \cite{akay}, con $J=0{,}58\pm0{,}04$ (tres semillas cada uno,
+Figura~\ref{fig:tri}b). El AG desciende más rápido desde el inicio.
+
+%==========================================================
+\section{Discusión}
+
+\paragraph{Por qué el AG supera a LPC.} LPC ajusta un filtro de todos polos directamente a la señal. En voces con $f_0$ alto respecto
+de $F_1$, el polo se deja arrastrar hacia el armónico más cercano. El AG ajusta el modelo completo, fuente más filtro, y así separa el
+peine de armónicos de las resonancias. Es un caso de \emph{análisis por síntesis}: entender un sonido intentando producirlo.
+\ifteorico
+En términos de \eqref{eq:fuente-filtro}, LPC estima $|G H R|$ como si $G$ fuera plana, mientras que el AG modela $G$ de forma explícita.
+El costo de esa ventaja es computacional: miles de síntesis frente a una sola resolución de las ecuaciones de Yule-Walker.
+\fi
+
+\paragraph{Por qué el AG supera a ABC aquí.} En 17 dimensiones con parámetros acoplados (cada formante interactúa con su ancho de banda y
+con la inclinación espectral), el cruce BLX combina bloques de buenas soluciones de dos padres a la vez. ABC, en cambio, mueve cada
+fuente respecto de un solo vecino. Este resultado corresponde a un problema y un presupuesto concretos, y no permite afirmar que
+el AG sea mejor en general.
+
+\paragraph{Qué no se replica.} El modelo es estático: no tiene vibrato, ni cambios de formantes en el tiempo, ni consonantes, ni
+prosodia. Por eso, aunque el timbre coincida, la voz sintética suena robótica. El límite está en el \emph{modelo}, no en el optimizador.
+Además, la validación con una voz generada por el mismo sintetizador es un caso favorable: con una voz real, el modelo es solo una
+aproximación y los costos serán mayores.
+
+\paragraph{Ética.} Replicar una voz es replicar parte de la identidad de una persona. El experimento está pensado para la propia voz.
+Usar la de otra persona requiere su consentimiento explícito.
+
+%==========================================================
+\section{Conclusiones}
+Un algoritmo genético ajustó un sintetizador fuente-filtro de 17 parámetros a vocales sostenidas, a partir de pocos segundos de audio,
+sin gradientes ni datos de entrenamiento. En una voz de parámetros conocidos, recuperó los formantes con un error medio de 0,5\,\%,
+mejor que LPC. Con el mismo presupuesto, superó a la Colonia Artificial de Abejas. Lo que aprende tiene significado físico: la forma del
+tracto vocal y el tono. Lo que no captura proviene del modelo, que es estático y no tiene dinámica ni consonantes. Como trabajo futuro
+se propone evolucionar trayectorias de formantes para diptongos y palabras, y reemplazar la distancia espectral por la distancia entre
+\emph{embeddings} de un modelo de verificación de hablante.
+
+\paragraph{Código.} El notebook, que graba las cinco vocales directamente desde Colab, está en
+\url{https://github.com/SebaSRomanH/sistemas-bio-inspirados}, carpeta \texttt{voz-genetico}.
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{akay} B.~Akay y D.~Karaboga. A modified Artificial Bee Colony algorithm for real-parameter optimization. \emph{Information Sciences}, 192:120--142, 2012.
+\bibitem{fant} G.~Fant. \emph{Acoustic Theory of Speech Production}. Mouton, 1960.
+\bibitem{holland} J.~H. Holland. \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
+\bibitem{klatt} D.~H. Klatt y L.~C. Klatt. Analysis, synthesis, and perception of voice quality variations among female and male talkers. \emph{J. Acoust. Soc. Am.}, 87(2):820--857, 1990.
+\bibitem{makhoul} J.~Makhoul. Linear prediction: a tutorial review. \emph{Proceedings of the IEEE}, 63(4):561--580, 1975.
+\end{thebibliography}
+\end{document}
