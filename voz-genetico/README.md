@@ -21,7 +21,7 @@ El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la ver
 5. **Algoritmo genético** con evolución en vivo por vocal.
 6. **Resultados:** escuchar original frente a sintético, espectros, triángulo vocálico.
 7. **AG frente a ABC** con el mismo presupuesto.
-8. **Tu voz sintética diciendo "a-e-i-o-u"**, con formantes que se deslizan y vibrato, descargable en WAV.
+8. **De vocales a frases:** rama paralela de ruido de fricción (como el sintetizador de Klatt) y amplitudes AV, AF y AH con transiciones rápidas para fricativas ("s", "f", "j") y oclusivas ("p", "t", "k"). `sintetizar_secuencia` acepta texto en español, aplica las reglas de la ortografía (c/z/qu, g/j/gu, ll, ch, rr, "h" muda) y usa las tildes como acento. Tus vocales cantadas y las frases de `FRASES` se descargan en WAV.
 9. **Validación** con una voz de parámetros conocidos.
 
 ## Resultados de la ejecución guardada (voz de ejemplo)
