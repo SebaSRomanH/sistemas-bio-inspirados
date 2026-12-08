@@ -1,0 +1,243 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{preambulo}
+
+\begin{document}
+\encabezado{Levantar y equilibrar una varilla con un algoritmo genético}{Neuroevolución de un controlador por aceleración para el péndulo invertido sobre carro}{Robot equilibrista con AG}
+
+\begin{resumenbox}
+\textbf{Resumen.} Un robot que solo se mueve hacia adelante y hacia atrás sobre un riel debe levantar una varilla que cuelga de un
+eje y mantenerla vertical. La variable de control es la aceleración del robot, que en la práctica se obtiene variando el voltaje de
+un motor de corriente continua. El controlador es una red neuronal de 57 pesos, y esos pesos se buscan con un algoritmo genético
+(AG) que maximiza una función de ganancia $G$: premia la altura de la varilla y el estar exactamente a $90^\circ$, y castiga el giro
+rápido, alejarse del centro y chocar con el final del riel. El mejor controlador levanta la varilla en 1,1\,s con un solo balanceo y
+luego la sostiene con un desvío menor a $0{,}2^\circ$. Un experimento de ablación muestra que, sin el premio a los $90^\circ$ y sin el
+castigo al giro, el AG descubre el ``molinete'': hace girar la varilla en vez de equilibrarla. Así, la función de ganancia es la
+verdadera especificación del comportamiento.
+
+\smallskip
+\textbf{Palabras clave:} algoritmo genético, neuroevolución, péndulo invertido, control por aceleración, diseño de recompensa.
+\end{resumenbox}
+
+%==========================================================
+\section{Introducción}
+El péndulo invertido sobre un carro es el problema de referencia del control: es simple de describir, inestable y no lineal. Tiene
+dos fases muy distintas. Para \emph{levantar} la varilla desde abajo hay que bombear energía en varias oscilaciones; para
+\emph{equilibrarla} arriba basta con correcciones pequeñas y rápidas. El control clásico suele resolverlas con dos controladores
+diseñados por separado y un interruptor entre ellos \cite{astrom}.
+
+Este trabajo plantea una pregunta distinta: si un \emph{solo} controlador, una red neuronal pequeña, puede aprender ambas fases
+cuando sus pesos se buscan con un algoritmo genético \cite{holland} que solo recibe una calificación global de cada intento. Ningún
+ejemplo de la acción correcta interviene en el proceso: se trata de \emph{neuroevolución} \cite{stanley}.
+
+%==========================================================
+\section{El problema}
+
+\subsection{La física: importa la aceleración, no la velocidad}
+El ángulo $\theta$ se mide desde el eje horizontal: $\theta=90^\circ$ es la varilla vertical y $\theta=-90^\circ$ es la varilla colgando.
+Para una varilla uniforme de largo $L=0{,}6$\,m articulada en un extremo, en el sistema de referencia del robot aparece una fuerza
+ficticia $-ma$, y el balance de torques da
+\begin{equation}
+  \ddot\theta = \frac{3}{2L}\big(-g\cos\theta + a\sin\theta\big) - b\,\dot\theta, \qquad \ddot x = a. \label{eq:pendulo}
+\end{equation}
+El primer término es la gravedad, que tumba la varilla; el segundo es el ``tirón'' del robot. La velocidad del robot no aparece en
+\eqref{eq:pendulo}: si el robot avanza a velocidad constante, la varilla se comporta igual que si estuviera quieto. Por eso la
+variable de control es la aceleración $a$.
+
+\ifteorico
+Linealizando en torno a la vertical, con $\varphi=\theta-\pi/2$ pequeño, $\cos\theta\approx-\varphi$ y $\sin\theta\approx1$, se obtiene
+\begin{equation}
+  \ddot\varphi \approx \frac{3g}{2L}\,\varphi + \frac{3}{2L}\,a - b\,\dot\varphi.
+\end{equation}
+Sin control, el polo $\lambda\approx+\sqrt{3g/2L}\approx4{,}95\,\mathrm{s}^{-1}$ es positivo: un desvío se multiplica por $e$ cada
+0,2\,s. El controlador tiene que reaccionar en ese orden de tiempo. Cerca de la horizontal, en cambio, $\sin\theta\approx0$ y el
+robot pierde casi toda su influencia, lo que obliga a levantar la varilla por bombeo de energía.
+\fi
+
+\begin{intuicion}[: la escoba en la palma de la mano]
+Para equilibrar una escoba en la palma no sirve caminar a velocidad pareja: lo que corrige la escoba es el tirón de la mano hacia el
+lado al que se cae. Y si la escoba está casi horizontal, mover la mano apenas la afecta: hay que columpiarla primero.
+\end{intuicion}
+
+\subsection{Del voltaje a la aceleración}
+En un robot real, la aceleración se obtiene variando el voltaje $V$ de un motor de corriente continua. El motor también actúa como
+generador: produce una \emph{fuerza contraelectromotriz} proporcional a la velocidad, que se opone al voltaje aplicado. Agrupando sus
+constantes en una velocidad por volt $K_V$ y una constante de tiempo $\tau_m$, el modelo es
+\begin{equation}
+  a = \frac{K_V V - v}{\tau_m}
+  \qquad\Longleftrightarrow\qquad
+  V = \frac{\tau_m\,a_{\text{ref}} + v}{K_V},\quad |V|\le V_{\max}. \label{eq:motor}
+\end{equation}
+La red pide una aceleración $a_{\text{ref}}\in[-12,\,12]$\,m/s$^2$, se calcula el voltaje que la produce y se satura en la batería de
+12\,V. Cerca de la velocidad máxima, el robot no logra entregar la aceleración pedida.
+
+\begin{intuicion}[: la bicicleta sin cambios]
+Desde la bicicleta detenida se puede empujar fuerte los pedales; a alta velocidad los pedales ``se escapan'' y ya no se acelera.
+La fuerza contraelectromotriz cumple el mismo papel: la misma batería acelera mucho al robot quieto y poco al robot que ya va rápido.
+\end{intuicion}
+
+\ifteorico
+El modelo \eqref{eq:motor} se obtiene del circuito de armadura $V=Ri+k_e\omega_m$, con inductancia despreciable, y del balance mecánico
+$m_{\text{ef}}\,a=k_t i/r$, con $\omega_m=v/r$. Resulta $a=\frac{k_t}{m_{\text{ef}} R r}\big(V-\frac{k_e}{r}v\big)$, que tiene la forma
+\eqref{eq:motor} con $K_V=r/k_e$ y $\tau_m=m_{\text{ef}}Rr^2/(k_tk_e)$. Con un \emph{driver} de corriente, el torque, y por lo tanto
+$a$, se controla directamente y el término de la velocidad desaparece.
+\fi
+
+%==========================================================
+\section{La función de ganancia}
+El AG maximiza el promedio temporal de una recompensa instantánea durante un episodio de $T=8$\,s:
+\begin{equation}
+  G = \frac{1}{T}\sum_t \Big[\underbrace{\tfrac{1+\sin\theta_t}{2}}_{\text{altura}}
+  + w_v\,\underbrace{e^{-(\Delta\theta_t/\sigma)^2}}_{\text{premio a }90^\circ}
+  - w_g\,\dot\theta_t^2 - w_c\Big(\frac{x_t}{X_{\lim}}\Big)^2\Big]\Delta t
+  \;-\; P\cdot\frac{T-t_{\text{choque}}}{T}, \label{eq:G}
+\end{equation}
+con $\Delta\theta=\theta-90^\circ$ llevado a $(-180^\circ,180^\circ]$, $\sigma=12^\circ$, $w_v=1$, $w_g=0{,}01$, $w_c=0{,}05$ y $P=2$.
+Cada controlador se evalúa desde tres ángulos iniciales cercanos a la posición colgando, y $G$ es el promedio. El máximo teórico es 2.
+
+\begin{intuicion}[: una rampa con una torre en la cima]
+La altura es una rampa suave: premia subir aunque todavía no se llegue arriba, y así guía al AG durante el levantamiento. El premio
+gaussiano es una torre estrecha en la cima: distingue ``casi vertical'' de ``exactamente vertical''. Los castigos cierran las trampas:
+girar la varilla en molinete, acercarse a los bordes del riel o chocar.
+\end{intuicion}
+
+%==========================================================
+\section{Método: un algoritmo genético sobre los pesos de una red}
+\paragraph{Controlador.} Una red con 5 entradas, 8 neuronas ocultas $\tanh$ y una salida $\tanh$:
+\begin{equation}
+  a_{\text{ref}} = A_{\max}\tanh\!\Big(\vec w_2^\top\tanh(W_1\vec s+\vec b_1)+b_2\Big),\qquad
+  \vec s = \Big(\sin\theta,\ \cos\theta,\ \tfrac{\dot\theta}{10},\ \tfrac{x}{X_{\lim}},\ \tfrac{v}{3}\Big). \label{eq:red}
+\end{equation}
+El ángulo entra como seno y coseno para que $-180^\circ$ y $180^\circ$, que son la misma posición, se vean iguales. En total son
+$5\cdot8+8+8+1=57$ pesos, y ese vector es el genoma.
+
+\paragraph{Algoritmo genético.} Población de 200 genomas iniciales $\mathcal N(0,1)$; 500 generaciones; selección por torneo de
+tamaño 3; elitismo de 2 individuos; cruce BLX-$\alpha$ con $\alpha=0{,}3$,
+\begin{equation}
+  h_j\sim\mathcal U\big(\min(p_j,q_j)-\alpha d_j,\ \max(p_j,q_j)+\alpha d_j\big),\qquad d_j=|p_j-q_j|, \label{eq:blx}
+\end{equation}
+y mutación gaussiana con probabilidad 0,15 por gen, cuya desviación decae linealmente de 0,5 a 0,05. Toda la población se simula en
+paralelo con operaciones vectorizadas de NumPy, como 600 robots en 600 rieles. Cada generación toma unos 90\,ms, y el entrenamiento
+completo, unos 45\,s.
+
+\ifteorico
+\paragraph{Integración.} Se usa Euler semi-implícito con $\Delta t=0{,}01$\,s: primero se actualizan las velocidades $v,\dot\theta$ y
+después las posiciones con las velocidades nuevas. Este esquema conserva mejor la energía que el Euler explícito, lo que importa en
+la fase de bombeo.
+
+\paragraph{Presión selectiva.} En el torneo de tamaño $k$, el individuo de rango $r$ entre $N$ (con $r=1$ el peor) gana con
+probabilidad $\big(r^k-(r-1)^k\big)/N^k$. Con $k=3$, el mejor individuo es elegido unas cuatro veces más que el mediano, una presión
+moderada que conserva la diversidad.
+\fi
+
+\begin{intuicion}[: criar robots]
+Es como criar 200 robots con cerebros al azar, observar cuánto tiempo sostiene cada uno la varilla arriba y dejar que los mejores
+tengan hijos que mezclan los cerebros de sus padres, con pequeñas mutaciones. Nadie les enseña a columpiar ni a equilibrar.
+\end{intuicion}
+
+%==========================================================
+\section{Resultados}
+
+\paragraph{Levantar y equilibrar.} El mejor controlador alcanza $G=1{,}738$. Partiendo con la varilla colgando, la lleva a $\pm10^\circ$
+de la vertical en 1,10\,s y, en los últimos 3\,s, su desvío máximo es de $0{,}14^\circ$. El robot recorre solo entre $-0{,}44$ y
+$0{,}14$\,m del riel, que mide $\pm1{,}5$\,m, y el voltaje se satura apenas el 0,6\,\% del tiempo (Figura~\ref{fig:tray}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_trayectoria.png}
+\caption{Mejor controlador partiendo con la varilla colgando. Arriba, el desvío respecto de la vertical ($\pm180^\circ$ es colgando).
+Al centro, la aceleración pedida por la red y la entregada por el motor. Abajo, el voltaje necesario, con los límites de la batería.}
+\label{fig:tray}
+\end{figure}
+
+La estrategia aprendida tiene dos fases sin que nadie las haya separado. Primero, un tirón hacia atrás seguido de uno fuerte hacia
+adelante balancea la varilla y le da la energía justa para pasar sobre la horizontal. Después, un frenazo en sentido contrario la
+detiene en la vertical. Una vez arriba, las acciones se vuelven diminutas.
+
+\paragraph{Ablación de $G$.} Se reentrenó con 300 generaciones apagando piezas de \eqref{eq:G}. La Tabla~\ref{tab:abl} y la
+Figura~\ref{fig:abl} muestran el resultado.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lc}
+\toprule
+Función de ganancia & Tiempo a $\pm10^\circ$ de la vertical (últimos 3\,s)\\
+\midrule
+$G$ completa & 100\,\%\\
+Sin castigo al giro ($w_g=0$) & 87\,\%\\
+Solo altura ($w_v=w_g=0$) & 41\,\%\\
+\bottomrule
+\end{tabular}
+\caption{Cada pieza de $G$ cambia el comportamiento que emerge.}
+\label{tab:abl}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_ablacion.png}
+\caption{Desvío respecto de la vertical para los tres controladores. Cada salto de $+180^\circ$ a $-180^\circ$ es una vuelta completa
+de la varilla: el ``molinete''.}
+\label{fig:abl}
+\end{figure}
+
+\paragraph{Robustez.} El controlador se probó fuera de las condiciones de entrenamiento (Figura~\ref{fig:rob}). Termina equilibrado
+desde el 52\,\% de los ángulos iniciales probados (de $-180^\circ$ a $180^\circ$). Resiste empujones de la varilla entre $-2$ y
+$+1$\,rad/s aplicados con la varilla ya equilibrada, el 28\,\% del rango probado. Y funciona con varillas de 0,35 a 0,45\,m y de 0,55 a 0,65\,m,
+además de una de 1,0\,m: el 37\,\% del rango probado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{fig_robustez.png}
+\caption{Verde: la varilla termina equilibrada; rojo: no. Izquierda, ángulo inicial; centro, empujón a la varilla en $t=5$\,s; derecha,
+largo de la varilla (la línea punteada es el largo de entrenamiento).}
+\label{fig:rob}
+\end{figure}
+
+%==========================================================
+\section{Discusión}
+
+\paragraph{La función de ganancia es la especificación.} El AG optimiza literalmente lo que $G$ premia, no lo que se quiso decir. Con
+solo el término de altura, una varilla que da vueltas rápidas pasa la mitad del tiempo arriba y ``puntúa'' bastante; el AG encuentra
+ese atajo. El premio gaussiano y el castigo al giro traducen al lenguaje del optimizador la intención ``quieta, arriba, a $90^\circ$''.
+En aprendizaje por refuerzo, este fenómeno se conoce como diseño de recompensa y, cuando falla, como \emph{reward hacking} \cite{ng}.
+\ifteorico
+Formalmente, si $G_0$ es la ganancia deseada y $\tilde G$ la implementada, el AG resuelve $\argmax_\theta\tilde G(\theta)$. Nada
+garantiza que ese máximo esté cerca de $\argmax_\theta G_0(\theta)$, salvo que $\tilde G$ sea monótona con $G_0$ en la región que la
+búsqueda visita.
+\fi
+
+\begin{intuicion}[: el genio literal]
+Pedirle algo a un optimizador es como pedirle un deseo a un genio literal: concede exactamente lo que se dijo. ``Quiero la varilla
+arriba'' se cumple también haciéndola girar. Hay que decir ``arriba, quieta y sin dar vueltas''.
+\end{intuicion}
+
+\paragraph{Confiabilidad.} El AG no siempre llega a la solución: en seis semillas, cuatro lograron equilibrar la varilla y dos quedaron
+en óptimos locales, con la varilla balanceándose alto. El notebook reintenta automáticamente con otra semilla si $G<1{,}6$, una
+forma simple de los reinicios usados en metaheurísticas.
+
+\paragraph{Generalización limitada.} El controlador es robusto cerca de lo que vio en el entrenamiento y falla lejos de ello. Como en
+el piloto general de la nave de un trabajo anterior, la solución es entrenar con escenarios variados: largos de varilla, empujones y
+ángulos iniciales al azar en cada evaluación.
+
+\paragraph{Limitaciones.} El modelo omite el roce del carro, el juego mecánico, el ruido de los sensores y la discretización del
+voltaje de un \emph{driver} PWM real. Los porcentajes de robustez corresponden a una sola red entrenada.
+
+%==========================================================
+\section{Conclusiones}
+Un algoritmo genético encontró, en menos de un minuto de cómputo, los 57 pesos de una red que levanta una varilla desde abajo y la
+equilibra a $90^\circ$ usando solo la aceleración de un robot que va y viene. Esa aceleración se puede implementar variando el voltaje
+del motor según \eqref{eq:motor}. Una sola red aprendió las dos fases que el control clásico suele separar. El resultado más
+importante es metodológico: la función de ganancia define el comportamiento, y cada término de $G$ cierra una trampa que el
+optimizador, de otro modo, habría explotado. Como trabajo futuro se propone entrenar con perturbaciones aleatorias para mejorar la
+robustez, comparar con ABC con el mismo presupuesto y castigar la energía eléctrica consumida.
+
+\paragraph{Código y simulador.} El notebook y un simulador web están en \url{https://github.com/SebaSRomanH/sistemas-bio-inspirados},
+carpeta \texttt{robot-varilla-ag}. En el simulador, cada pieza de $G$ se apaga o se reduce con una perilla de 0 a 1, y el AG se puede
+reentrenar en el navegador.
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{astrom} K.~J. Åström y K.~Furuta. Swinging up a pendulum by energy control. \emph{Automatica}, 36(2):287--295, 2000.
+\bibitem{holland} J.~H. Holland. \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
+\bibitem{ng} A.~Y. Ng, D.~Harada y S.~Russell. Policy invariance under reward transformations: theory and application to reward shaping. \emph{ICML}, 1999.
+\bibitem{stanley} K.~O. Stanley, J.~Clune, J.~Lehman y R.~Miikkulainen. Designing neural networks through neuroevolution. \emph{Nature Machine Intelligence}, 1:24--35, 2019.
+\end{thebibliography}
+\end{document}

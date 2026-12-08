@@ -10,6 +10,8 @@ Notebooks y trabajos del curso Sistemas Bio-Inspirados (Magíster en IA, UAI).
 | [`nave-gravedad-abc/`](nave-gravedad-abc/) | Neuroevolución con ABC: una nave controlada por una red neuronal aprende a llegar a un objetivo entre dos planetas, con simulador interactivo |
 | [`persecucion-abc/`](persecucion-abc/) | Persecución con ABC: un perseguidor con inercia caza a un conejo, a un ciervo o a ti, con red entrenada y con ABC en vivo. Incluye informe en PDF |
 | [`semaforos-ag/`](semaforos-ag/) | Algoritmo genético para coordinar los semáforos de una ciudad simulada de 6×6 cruces, con un estudio de cómo influyen sus parámetros. Incluye informe conceptual y teórico en PDF |
+| [`robot-varilla-ag/`](robot-varilla-ag/) | Algoritmo genético que entrena una red neuronal para levantar y equilibrar una varilla sobre un robot que solo acelera hacia adelante o hacia atrás (control por voltaje del motor). Incluye simulador e informe conceptual y teórico en PDF |
+| [`voz-genetico/`](voz-genetico/) | ¿Puede un algoritmo genético replicar tu voz? Se graban las vocales desde Colab y el AG ajusta un sintetizador fuente-filtro. Incluye informe conceptual y teórico en PDF |
 
 Todos los notebooks están pensados para correr en Google Colab y solo usan NumPy y Matplotlib (el de semáforos usa además pandas).
 
