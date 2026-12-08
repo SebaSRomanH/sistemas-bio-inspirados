@@ -11,10 +11,12 @@ del tracto vocal y la radiación de los labios. Sus 17 parámetros forman el gen
 sonido sintético con el de la grabación y agrega el error de tono. Las vocales se graban directamente desde Google Colab. Para validar
 el método se usa una voz de ejemplo con parámetros conocidos: en las cinco vocales, el AG recupera $F_1$, $F_2$ y $F_3$ con un error
 medio de 0,5\,\%, frente al 4,4\,\% de la predicción lineal (LPC), el método clásico de los fonetistas. Con el mismo número de
-evaluaciones, el AG alcanza un costo final menor que la Colonia Artificial de Abejas (0,41 frente a 0,58).
+evaluaciones, el AG alcanza un costo final menor que la Colonia Artificial de Abejas (0,41 frente a 0,58). Finalmente, el sintetizador
+se extiende para pronunciar frases: una rama paralela de ruido de fricción y tres amplitudes con transiciones rápidas (voz, fricción y
+aspiración) permiten producir fricativas como la ``s'' y oclusivas como la ``p'' o la ``t'' a partir de texto en español.
 
 \smallskip
-\textbf{Palabras clave:} algoritmo genético, síntesis de voz, modelo fuente-filtro, formantes, problemas inversos.
+\textbf{Palabras clave:} algoritmo genético, síntesis de voz, modelo fuente-filtro, formantes, consonantes, problemas inversos.
 \end{resumenbox}
 
 %==========================================================
@@ -151,6 +153,82 @@ Colonia Artificial de Abejas, en su variante con tasa de modificación \cite{aka
 Figura~\ref{fig:tri}b). El AG desciende más rápido desde el inicio.
 
 %==========================================================
+\section{De vocales a frases: consonantes}
+El modelo de la Sección~2 solo produce vocales sostenidas. Para hablar le faltan dos cosas: otra fuente de sonido y un control rápido
+de la energía. Se adopta la arquitectura de Klatt \cite{klatt80}, que suma una segunda rama al sintetizador (Tabla~\ref{tab:ramas}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{2.1cm}p{4.6cm}p{3.3cm}p{3.4cm}}
+\toprule
+Rama & Fuente & Recorrido & Uso\\
+\midrule
+Cascada & Pulsos glotales (amplitud $A_V$) y aspiración ($A_H$) & Los cinco formantes & Vocales, nasales, laterales y el soplo tras una oclusiva\\
+Paralela & Ruido blanco (amplitud $A_F$) & Un pasabanda propio, de centro $F_C$ y ancho $B_F$ & Fricativas y explosiones\\
+\bottomrule
+\end{tabular}
+\caption{Las dos ramas del sintetizador extendido.}
+\label{tab:ramas}
+\end{table}
+
+\paragraph{Fricativas.} El ruido de una ``s'' no nace en las cuerdas vocales sino en la punta de la lengua, donde el aire choca contra
+los dientes. Solo resuena la pequeña cavidad que queda delante de ese punto; por eso la fricción no pasa por los formantes del tracto,
+sino por su propio filtro. La ``s'' usa un pasabanda centrado en 5,6\,kHz, la ``f'' un ruido débil y casi plano, y la ``j'' una banda
+cercana a 1,8\,kHz.
+
+\begin{intuicion}[: la tetera]
+El silbido de una tetera depende de la boquilla, no del tamaño de la tetera. Del mismo modo, la ``s'' depende de la estrecha salida
+entre la lengua y los dientes, y no de toda la boca.
+\end{intuicion}
+
+\paragraph{Oclusivas.} Una ``p'', ``t'' o ``k'' son tres eventos muy rápidos: un \emph{cierre} de unos 60\,ms en silencio
+($A_V=A_F=0$); una \emph{explosión} de 12\,ms, que es una ráfaga de $A_F$ cuyo color depende del lugar (grave en la ``p'', aguda en la
+``t'', media en la ``k''); y un breve soplo de aspiración de 15\,ms antes de que vuelva la voz, el \emph{VOT}, que en español es corto. En
+las sonoras ``b'', ``d'' y ``g'' queda durante el cierre un murmullo grave, la barra de voz.
+
+\begin{intuicion}[: una puerta que se abre de golpe]
+Una oclusiva es como abrir de golpe una puerta con viento detrás: primero silencio, después un ``pop'' seco y enseguida el aire que
+pasa. El oído reconoce la consonante por ese patrón temporal, no por un sonido sostenido.
+\end{intuicion}
+
+\paragraph{Coarticulación y velocidad de los cambios.} Una consonante no tiene formantes fijos: mientras se dice la ``s'' de ``si'', la
+lengua ya se prepara para la ``i''. Cada consonante hereda los formantes de la vocal siguiente y solo cambia los que la definen; por
+ejemplo, el $F_2$ del lugar de articulación (unos 800\,Hz en ``p, b, m'' y 1800\,Hz en ``t, d, n''). Todos los parámetros se interpolan
+entre puntos clave al inicio y al final de cada segmento: en las vocales cambian en 30\,ms y en las consonantes en 2 a 12\,ms.
+
+\paragraph{Del texto a los fonemas.} Una función aplica las reglas de la ortografía española: ``ce'', ``ci'' y ``z'' se leen como ``s'';
+``ca'', ``co'', ``cu'' y ``qu'' como ``k''; ``ge'' y ``gi'' como ``j''; ``ll'' como ``y''; ``ch'' como ``t'' más ``sh''; la ``h'' es muda; la
+``r'' inicial y la ``rr'' son vibrantes múltiples. Las vocales con tilde duran un 35\,\% más y suben el tono un 12\,\%, y la puntuación se
+convierte en pausas. La entonación de la frase desciende suavemente del principio al final.
+
+\ifteorico
+\paragraph{Normalización del ruido.} Para que $A_F$ controle el volumen con independencia de $F_C$ y $B_F$, el pasabanda
+$H_F(z)=g/(1+a_1z^{-1}+a_2z^{-2})$ se escala a potencia unitaria:
+\begin{equation}
+  g = \Big(\frac{1}{\pi}\int_0^{\pi}\big|1+a_1e^{-i\omega}+a_2e^{-2i\omega}\big|^{-2}d\omega\Big)^{-1/2},
+\end{equation}
+de modo que ruido blanco de varianza unitaria sale con varianza unitaria. La integral se aproxima numéricamente en cada bloque.
+
+\paragraph{Filtros que cambian en el tiempo.} Los coeficientes se actualizan cada 1\,ms. Si se conserva el estado interno de la forma
+directa transpuesta, ese estado depende de los coeficientes anteriores y el cambio produce clics audibles. En cambio, el estado se
+reconstruye a partir de las dos últimas salidas, $y[n-1]$ e $y[n-2]$ (forma directa I), lo que asegura la continuidad de la señal.
+Con esta corrección, la energía espuria sobre 6\,kHz en una transición ``o-m-o'' bajó unas nueve veces.
+\fi
+
+\paragraph{Resultado.} La Figura~\ref{fig:frase} muestra la frase ``hola, ¿cómo estás?''. La ``s'' aparece como ruido sobre 4\,kHz sin
+estructura armónica, unos 10\,dB por debajo de las vocales, como en el habla natural. Las oclusivas son columnas vacías seguidas de una
+línea vertical delgada, y entre vocales se ven las transiciones curvas de la coarticulación.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_frase.png}
+\caption{Espectrograma de la frase sintética ``hola, ¿cómo estás?'' (arriba, con los fonemas en rojo) y amplitudes de las tres fuentes
+(abajo): $A_V$ se apaga en cada consonante sorda, $A_F$ sube en la ``s'' y en las explosiones de la ``k'' y la ``t'', y $A_H$ marca el
+soplo posterior.}
+\label{fig:frase}
+\end{figure}
+
+%==========================================================
 \section{Discusión}
 
 \paragraph{Por qué el AG supera a LPC.} LPC ajusta un filtro de todos polos directamente a la señal. En voces con $f_0$ alto respecto
@@ -166,8 +244,10 @@ con la inclinación espectral), el cruce BLX combina bloques de buenas solucione
 fuente respecto de un solo vecino. Este resultado corresponde a un problema y un presupuesto concretos, y no permite afirmar que
 el AG sea mejor en general.
 
-\paragraph{Qué no se replica.} El modelo es estático: no tiene vibrato, ni cambios de formantes en el tiempo, ni consonantes, ni
-prosodia. Por eso, aunque el timbre coincida, la voz sintética suena robótica. El límite está en el \emph{modelo}, no en el optimizador.
+\paragraph{Qué no se replica.} El AG ajusta solo las vocales sostenidas. Las consonantes de la Sección~6 son plantillas genéricas que
+se adaptan a las vocales por coarticulación, pero no provienen de la grabación. Además, las nasales carecen de antirresonancias, que
+requerirían ceros además de polos, y la entonación se reduce a una declinación con acentos. Por eso la frase resulta inteligible, pero
+suena a sintetizador de los años 80. El límite está en el \emph{modelo}, no en el optimizador.
 Además, la validación con una voz generada por el mismo sintetizador es un caso favorable: con una voz real, el modelo es solo una
 aproximación y los costos serán mayores.
 
@@ -179,11 +259,13 @@ Usar la de otra persona requiere su consentimiento explícito.
 Un algoritmo genético ajustó un sintetizador fuente-filtro de 17 parámetros a vocales sostenidas, a partir de pocos segundos de audio,
 sin gradientes ni datos de entrenamiento. En una voz de parámetros conocidos, recuperó los formantes con un error medio de 0,5\,\%,
 mejor que LPC. Con el mismo presupuesto, superó a la Colonia Artificial de Abejas. Lo que aprende tiene significado físico: la forma del
-tracto vocal y el tono. Lo que no captura proviene del modelo, que es estático y no tiene dinámica ni consonantes. Como trabajo futuro
-se propone evolucionar trayectorias de formantes para diptongos y palabras, y reemplazar la distancia espectral por la distancia entre
-\emph{embeddings} de un modelo de verificación de hablante.
+tracto vocal y el tono. Con una rama paralela de ruido y amplitudes que cambian en milisegundos, el mismo sintetizador pronuncia
+frases en español con fricativas y oclusivas. Lo que aún no captura proviene del modelo: consonantes propias de la persona, nasales
+realistas y prosodia natural. Como trabajo futuro se propone grabar sílabas como ``sa'', ``ta'' y ``pa'' para que el AG ajuste también los
+parámetros de las consonantes, y reemplazar la distancia espectral por la distancia entre \emph{embeddings} de un modelo de verificación
+de hablante.
 
-\paragraph{Código.} El notebook, que graba las cinco vocales directamente desde Colab, está en
+\paragraph{Código.} El notebook, que graba las cinco vocales directamente desde Colab y sintetiza frases a partir de texto, está en
 \url{https://github.com/SebaSRomanH/sistemas-bio-inspirados}, carpeta \texttt{voz-genetico}.
 
 \begin{thebibliography}{9}\small\setlength\itemsep{1pt}
@@ -191,6 +273,7 @@ se propone evolucionar trayectorias de formantes para diptongos y palabras, y re
 \bibitem{fant} G.~Fant. \emph{Acoustic Theory of Speech Production}. Mouton, 1960.
 \bibitem{holland} J.~H. Holland. \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
 \bibitem{klatt} D.~H. Klatt y L.~C. Klatt. Analysis, synthesis, and perception of voice quality variations among female and male talkers. \emph{J. Acoust. Soc. Am.}, 87(2):820--857, 1990.
+\bibitem{klatt80} D.~H. Klatt. Software for a cascade/parallel formant synthesizer. \emph{J. Acoust. Soc. Am.}, 67(3):971--995, 1980.
 \bibitem{makhoul} J.~Makhoul. Linear prediction: a tutorial review. \emph{Proceedings of the IEEE}, 63(4):561--580, 1975.
 \end{thebibliography}
 \end{document}

@@ -8,7 +8,9 @@ Se graban tus cinco vocales **desde el mismo Colab** (micrófono del navegador) 
 
 **Informe** (dos versiones, con recuadros de intuición y analogías):
 - [Versión conceptual](Informe_voz_AG_conceptual.pdf): las ideas y las ecuaciones esenciales, explicadas en palabras.
-- [Versión teórica](Informe_voz_AG_teorico.pdf): suma los polos de los resonadores, la identificabilidad de los parámetros y la comparación formal con LPC.
+- [Versión teórica](Informe_voz_AG_teorico.pdf): suma los polos de los resonadores, la identificabilidad de los parámetros, la comparación formal con LPC, la normalización del ruido de fricción y cómo evitar clics con filtros que cambian en el tiempo.
+
+Ambas versiones incluyen la sección "De vocales a frases": la rama paralela de fricción, la estructura de las oclusivas y la coarticulación.
 
 El código fuente en LaTeX está en [`informe/`](informe/). Para compilar la versión teórica: `pdflatex "\def\TEORICO{}\input{informe_voz}"`.
 
