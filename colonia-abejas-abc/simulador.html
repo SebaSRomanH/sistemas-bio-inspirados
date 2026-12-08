@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estanque con tres llaves · Control PID sintonizado con ABC</title>
+<meta name="claude:search" content="Simulador interactivo de un estanque con tres llaves de distinto diámetro, controlado por un PID. Se mueven la referencia de nivel y el consumo en vivo, se ajustan las ganancias o se optimizan con el algoritmo de colonia artificial de abejas en el navegador. Muestra el estanque animado, la curva de nivel y la convergencia de ABC, en modo oscuro.">
+<style>
+  :root { --fondo:#191919; --panel:#222; --texto:#efefef; --texto2:#9c9c9c; --linea:#2c2c2c;
+          --azul:#338ced; --naranjo:#e76624; --aqua:#00a888; --amarillo:#d28e05; --rojo:#eb6263; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font-family: Inter, system-ui, -apple-system, sans-serif; font-size:14px; }
+  main { max-width:1100px; margin:0 auto; padding:14px; }
+  h1 { font-size:19px; margin:4px 0 2px; }
+  .sub { color:var(--texto2); margin:0 0 12px; line-height:1.45; }
+  .grid { display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap:14px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border-radius:10px; padding:12px; }
+  canvas { width:100%; display:block; border-radius:8px; background:#141414; touch-action:manipulation; }
+  .fila { display:flex; align-items:center; gap:10px; margin:7px 0; }
+  .fila label { flex:0 0 118px; color:var(--texto2); }
+  .fila input[type=range] { flex:1; accent-color: var(--azul); }
+  .fila output { flex:0 0 64px; text-align:right; font-variant-numeric: tabular-nums; }
+  .botones { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  button { background:#2c2c2c; color:var(--texto); border:0; border-radius:7px; padding:9px 12px; font-size:14px; cursor:pointer; }
+  button.prim { background:var(--azul); color:#fff; }
+  button:disabled { opacity:.5; }
+  .titulo-sec { font-weight:700; margin:4px 0 6px; }
+  .kpi { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-top:6px; }
+  .kpi div { background:#1b1b1b; border-radius:7px; padding:7px; text-align:center; }
+  .kpi b { display:block; font-size:16px; font-variant-numeric: tabular-nums; }
+  .kpi span { color:var(--texto2); font-size:12px; }
+  .nota { color:var(--texto2); font-size:12.5px; line-height:1.45; }
+  a { color:var(--azul); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Estanque con tres llaves: control PID sintonizado con colonia de abejas</h1>
+  <p class="sub">El agua entra por tres llaves (1/2", 3/4" y 1") y sale por el fondo hacia un consumo. Un PID decide cuánto abrir las llaves
+    para mantener el nivel en la referencia. Mueve la referencia y el consumo en vivo, cambia las ganancias, o deja que <b>ABC</b> las optimice aquí mismo.</p>
+
+  <div class="grid">
+    <div class="card">
+      <canvas id="tanque" width="640" height="560"></canvas>
+      <div class="fila"><label>Referencia</label><input id="ref" type="range" min="0.4" max="1.8" step="0.05" value="1.0"><output id="o-ref"></output></div>
+      <div class="fila"><label>Consumo de salida</label><input id="cons" type="range" min="0" max="100" step="1" value="50"><output id="o-cons"></output></div>
+      <div class="fila"><label>Velocidad</label><input id="vel" type="range" min="1" max="30" step="1" value="8"><output id="o-vel"></output></div>
+    </div>
+
+    <div class="card">
+      <div class="titulo-sec">Controlador PID</div>
+      <div class="fila"><label>K<sub>p</sub></label><input id="kp" type="range" min="0" max="100" step="0.1"><output id="o-kp"></output></div>
+      <div class="fila"><label>K<sub>i</sub></label><input id="ki" type="range" min="0" max="2" step="0.005"><output id="o-ki"></output></div>
+      <div class="fila"><label>K<sub>d</sub></label><input id="kd" type="range" min="0" max="300" step="1"><output id="o-kd"></output></div>
+      <div class="botones">
+        <button id="b-manual">Sintonía manual</button>
+        <button id="b-nb">Ganancias del notebook</button>
+        <button id="b-abc" class="prim">Optimizar con ABC</button>
+      </div>
+      <canvas id="nivel" width="640" height="250"></canvas>
+      <div class="kpi">
+        <div><b id="k-h">-</b><span>nivel (m)</span></div>
+        <div><b id="k-u">-</b><span>caudal pedido (L/s)</span></div>
+        <div><b id="k-e">-</b><span>error (cm)</span></div>
+      </div>
+      <canvas id="abc" width="640" height="200" style="margin-top:10px; display:none;"></canvas>
+      <p id="abc-txt" class="nota"></p>
+    </div>
+  </div>
+
+  <p class="nota" style="margin-top:12px;">
+    <b>Modelo.</b> Balance de masa A·dh/dt = Q<sub>in</sub> − Q<sub>out</sub>. El caudal de cada llave es proporcional a su diámetro al cuadrado,
+    y la llave gruesa es la más lenta en abrirse. La salida sigue la ley de Torricelli, Q<sub>out</sub> = C·s·√h. El sensor de nivel tiene ruido.
+    El reparto es en rango dividido: primero la llave delgada, luego la media y al final la gruesa.
+    <b>ABC</b> busca (K<sub>p</sub>, K<sub>i</sub>, K<sub>d</sub>) minimizando ITAE + desgaste de las llaves + penalizaciones por sobrepaso, en el mismo escenario del notebook:
+    sube la referencia a 1,5 m en t = 300 s y aumenta el consumo en t = 600 s.
+    · <a href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/tree/main/colonia-abejas-abc">Notebook y teoría</a>
+  </p>
+</main>
+
+<script>
+(() => {
+  // ---------------- Modelo (mismos parámetros que el notebook) ----------------
+  const AREA = 0.5, H_MAX = 2.0, C_OUT = 3.0;
+  const Q_MAX = [0.5, 1.125, 2.0], TAU = [2, 5, 10], NOMBRES = ['1/2"', '3/4"', '1"'];
+  const Q_TOT = Q_MAX.reduce((a, b) => a + b, 0), RUIDO = 0.005, DT = 1.0;
+  const LB = [0, 0, 0], UB = [100, 2, 300];
+  const MANUAL = [5, 0.05, 0], NOTEBOOK = [21.08, 0.398, 0];
+
+  function splitRange(u) {                       // reparte el caudal: primero la delgada, luego la media, luego la gruesa
+    const a = [0, 0, 0]; let resto = u;
+    for (let i = 0; i < 3; i++) { const q = Math.min(resto, Q_MAX[i]); a[i] = q / Q_MAX[i]; resto -= q; }
+    return a;
+  }
+  function crearPlanta(h0, s0) {
+    const q0 = C_OUT * s0 * Math.sqrt(h0);
+    return { h: h0, a: splitRange(q0), integ: null, yPrev: null, u: q0, q0 };
+  }
+  function pasoPlanta(P, g, ref, s, ruido) {    // un paso de 1 s: sensor -> PID -> llaves -> estanque
+    const [kp, ki, kd] = g;
+    if (P.integ === null) P.integ = ki > 1e-9 ? P.q0 / ki : 0;
+    const y = P.h + ruido;
+    if (P.yPrev === null) P.yPrev = y;
+    const e = ref - y, dy = (y - P.yPrev) / DT; P.yPrev = y;
+    const libre = kp * e + ki * P.integ - kd * dy;
+    const u = Math.min(Math.max(libre, 0), Q_TOT);
+    if (u === libre || (libre > u && e < 0) || (libre < u && e > 0)) P.integ += e * DT;   // anti-windup
+    const obj = splitRange(u);
+    for (let i = 0; i < 3; i++) P.a[i] += (obj[i] - P.a[i]) * DT / TAU[i];
+    const qIn = P.a.reduce((acc, ai, i) => acc + Q_MAX[i] * ai, 0);
+    const qOut = C_OUT * s * Math.sqrt(Math.max(P.h, 0));
+    P.h = Math.min(Math.max(P.h + DT * (qIn - qOut) / 1000 / AREA, 0), H_MAX);
+    P.u = u; P.qIn = qIn; P.qOut = qOut;
+  }
+
+  // Generador aleatorio con semilla (para que el escenario de ABC sea siempre el mismo)
+  function rngSemilla(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gaussSemilla(r) { return () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }; }
+  const gaussLibre = gaussSemilla(Math.random);
+
+  // ---------------- Escenario de diseño y costo (igual que el notebook) ----------------
+  const ESC = (() => { const g = gaussSemilla(rngSemilla(123)), n = 900, ruido = [];
+    for (let k = 0; k < n; k++) ruido.push(RUIDO * g()); return { n, ruido }; })();
+  function costo(g) {
+    const P = crearPlanta(1.0, 0.5); let itae = 0, tv = 0, uPrev = null, hMax2 = 0;
+    for (let k = 0; k < ESC.n; k++) {
+      const ref = k < 300 ? 1.0 : 1.5, s = k < 600 ? 0.5 : 0.8;
+      pasoPlanta(P, g, ref, s, ESC.ruido[k]);
+      const tLoc = k - (k < 300 ? 0 : k < 600 ? 300 : 600);
+      itae += tLoc * Math.abs(ref - P.h) * DT / 1000;
+      if (uPrev !== null) tv += Math.abs(P.u - uPrev) / 100; uPrev = P.u;
+      if (k >= 300 && k < 600) hMax2 = Math.max(hMax2, P.h);
+      if (P.h >= H_MAX) return itae + tv + 100 + 100;
+    }
+    const sobrepaso = (hMax2 - 1.5) / 0.5;
+    return itae + tv + 100 * Math.max(0, sobrepaso - 0.05);
+  }
+
+  // ---------------- ABC (Karaboga) en el navegador ----------------
+  function* abcGenerador(SN = 15, ciclos = 60) {
+    const D = 3, limit = SN * D, nueva = () => LB.map((l, j) => l + Math.random() * (UB[j] - l));
+    let X = Array.from({ length: SN }, nueva), F = X.map(costo), trial = Array(SN).fill(0);
+    let ib = F.indexOf(Math.min(...F)), mejor = X[ib].slice(), fMejor = F[ib]; const hist = [fMejor];
+    const intentar = (i) => {
+      let k = Math.floor(Math.random() * (SN - 1)); if (k >= i) k++;
+      const j = Math.floor(Math.random() * D), v = X[i].slice();
+      v[j] = Math.min(UB[j], Math.max(LB[j], X[i][j] + (2 * Math.random() - 1) * (X[i][j] - X[k][j])));
+      const fv = costo(v); if (fv < F[i]) { X[i] = v; F[i] = fv; trial[i] = 0; } else trial[i]++;
+    };
+    for (let c = 1; c <= ciclos; c++) {
+      for (let i = 0; i < SN; i++) intentar(i);                                   // empleadas
+      const fit = F.map((f) => 1 / (1 + f)), tot = fit.reduce((a, b) => a + b, 0);
+      for (let n = 0; n < SN; n++) { let u = Math.random() * tot, i = 0;          // observadoras
+        while (u > fit[i] && i < SN - 1) { u -= fit[i]; i++; } intentar(i); }
+      ib = F.indexOf(Math.min(...F)); if (F[ib] < fMejor) { fMejor = F[ib]; mejor = X[ib].slice(); }
+      let im = 0; for (let i = 1; i < SN; i++) if (trial[i] > trial[im]) im = i;   // exploradora
+      if (trial[im] > limit) { X[im] = nueva(); F[im] = costo(X[im]); trial[im] = 0; }
+      hist.push(fMejor);
+      yield { c, ciclos, mejor, fMejor, hist, X };
+    }
+  }
+
+  // ---------------- Interfaz ----------------
+  const $ = (id) => document.getElementById(id);
+  const sliders = ['ref', 'cons', 'vel', 'kp', 'ki', 'kd'];
+  const fmt = { ref: (v) => `${(+v).toFixed(2)} m`, cons: (v) => `${v}%`, vel: (v) => `${v}×`,
+                kp: (v) => (+v).toFixed(1), ki: (v) => (+v).toFixed(3), kd: (v) => (+v).toFixed(0) };
+  const mostrar = (id) => { $('o-' + id).textContent = fmt[id]($(id).value); };
+  sliders.forEach((id) => { $(id).addEventListener('input', () => mostrar(id)); });
+  function fijarGanancias(g) { ['kp', 'ki', 'kd'].forEach((id, i) => { $(id).value = g[i]; mostrar(id); }); reiniciarPID(); }
+  ['kp', 'ki', 'kd'].forEach((id) => $(id).addEventListener('change', reiniciarPID));
+  const ganancias = () => ['kp', 'ki', 'kd'].map((id) => +$(id).value);
+
+  let P = crearPlanta(1.0, 0.5), t = 0, hist = [];
+  function reiniciarPID() { P.integ = null; P.q0 = P.u; P.yPrev = null; }   // cambio sin salto: la integral parte del caudal actual
+
+  // ---------------- Dibujo ----------------
+  const cvT = $('tanque'), cT = cvT.getContext('2d'), cvN = $('nivel'), cN = cvN.getContext('2d'), cvA = $('abc'), cA = cvA.getContext('2d');
+  const COL = { azul: '#338ced', naranjo: '#e76624', aqua: '#00a888', amarillo: '#d28e05', texto: '#efefef', texto2: '#9c9c9c', agua: '#1d4f7a' };
+  const colLlave = [COL.azul, COL.naranjo, COL.aqua];
+  function dibujarTanque(ref) {
+    const W = cvT.width, H = cvT.height; cT.clearRect(0, 0, W, H);
+    const x0 = 150, x1 = 470, yTop = 130, yBot = 500, escala = (yBot - yTop) / H_MAX, yh = (h) => yBot - h * escala;
+    cT.fillStyle = COL.agua; cT.fillRect(x0, yh(P.h), x1 - x0, yBot - yh(P.h));
+    cT.strokeStyle = COL.azul; cT.lineWidth = 3; cT.beginPath(); cT.moveTo(x0, yh(P.h)); cT.lineTo(x1, yh(P.h)); cT.stroke();
+    cT.setLineDash([7, 6]); cT.strokeStyle = COL.amarillo; cT.lineWidth = 2; cT.beginPath(); cT.moveTo(x0 - 20, yh(ref)); cT.lineTo(x1 + 20, yh(ref)); cT.stroke(); cT.setLineDash([]);
+    cT.fillStyle = COL.amarillo; cT.font = '15px system-ui'; cT.fillText(`referencia ${ref.toFixed(2)} m`, x1 + 24, yh(ref) + 5);
+    cT.fillStyle = COL.azul; cT.fillText(`h = ${P.h.toFixed(3)} m`, x1 + 24, yh(P.h) + 22);
+    cT.strokeStyle = COL.texto; cT.lineWidth = 3; cT.beginPath(); cT.moveTo(x0, yTop); cT.lineTo(x0, yBot); cT.lineTo(x1, yBot); cT.lineTo(x1, yTop); cT.stroke();
+    const xs = [x0 + 60, (x0 + x1) / 2, x1 - 60], gros = [6, 10, 16];
+    xs.forEach((x, i) => {
+      cT.fillStyle = colLlave[i]; cT.fillRect(x - gros[i] / 2, 40, gros[i], yTop - 40);
+      cT.beginPath(); cT.moveTo(x - 14, 70); cT.lineTo(x + 14, 70); cT.lineTo(x - 14, 92); cT.lineTo(x + 14, 92); cT.closePath(); cT.fill();
+      const q = Q_MAX[i] * P.a[i];
+      if (q > 1e-3) { cT.globalAlpha = 0.55; cT.fillRect(x - 0.5 - 7 * q / 2, yTop, 1 + 7 * q, yh(P.h) - yTop); cT.globalAlpha = 1; }
+      cT.fillStyle = COL.texto; cT.font = '14px system-ui'; cT.textAlign = 'center';
+      cT.fillText(NOMBRES[i], x, 28); cT.fillText(`${(100 * P.a[i]).toFixed(0)}%`, x, 118); cT.textAlign = 'left';
+    });
+    const s = +$('cons').value / 100;
+    cT.fillStyle = '#777'; cT.fillRect(x1, yBot - 18, 120, 10);
+    cT.globalAlpha = 0.6; cT.fillStyle = COL.azul; cT.fillRect(x1 + 120, yBot - 17, 6 + 30 * s, 8); cT.globalAlpha = 1;
+    cT.fillStyle = COL.texto2; cT.font = '14px system-ui'; cT.fillText(`consumo ${(100 * s).toFixed(0)}%`, x1 + 10, yBot + 22);
+    cT.fillText(`t = ${t.toFixed(0)} s`, 14, H - 14);
+  }
+  function dibujarSerie() {
+    const W = cvN.width, H = cvN.height, m = 34; cN.clearRect(0, 0, W, H);
+    const ventana = 300, datos = hist.slice(-ventana), x = (i) => m + (W - m - 8) * i / (ventana - 1);
+    const hMin = 0, hMaxP = 2.0, y = (h) => H - 22 - (H - 34) * (h - hMin) / (hMaxP - hMin);
+    cN.strokeStyle = '#2c2c2c'; cN.lineWidth = 1; cN.fillStyle = COL.texto2; cN.font = '12px system-ui';
+    [0, 0.5, 1, 1.5, 2].forEach((v) => { cN.beginPath(); cN.moveTo(m, y(v)); cN.lineTo(W - 8, y(v)); cN.stroke(); cN.fillText(v.toFixed(1), 4, y(v) + 4); });
+    const linea = (k, color, ancho, guion) => { cN.strokeStyle = color; cN.lineWidth = ancho; cN.setLineDash(guion || []); cN.beginPath();
+      datos.forEach((d, i) => (i ? cN.lineTo(x(i), y(d[k])) : cN.moveTo(x(i), y(d[k])))); cN.stroke(); cN.setLineDash([]); };
+    linea('ref', COL.amarillo, 1.5, [6, 5]); linea('h', COL.azul, 2.2);
+    cN.fillStyle = COL.texto2; cN.fillText('nivel (m), últimos 300 s', m + 4, 14);
+  }
+  function dibujarABC(est) {
+    cvA.style.display = 'block'; const W = cvA.width, H = cvA.height, m = 40; cA.clearRect(0, 0, W, H);
+    const h = est.hist, lo = Math.log10(Math.min(...h)), hi = Math.log10(Math.max(...h)) + 1e-9;
+    const x = (i) => m + (W - m - 10) * i / est.ciclos, y = (v) => 16 + (H - 40) * (1 - (Math.log10(v) - lo) / Math.max(hi - lo, 1e-6));
+    cA.strokeStyle = COL.azul; cA.lineWidth = 2.5; cA.beginPath(); h.forEach((v, i) => (i ? cA.lineTo(x(i), y(v)) : cA.moveTo(x(i), y(v)))); cA.stroke();
+    cA.fillStyle = COL.texto2; cA.font = '12px system-ui';
+    cA.fillText(`costo J (log): ${h[0].toFixed(2)} → ${h[h.length - 1].toFixed(2)}`, m, 12); cA.fillText('ciclo de ABC', W - 90, H - 6);
+  }
+
+  // ---------------- Botones ----------------
+  $('b-manual').onclick = () => fijarGanancias(MANUAL);
+  $('b-nb').onclick = () => fijarGanancias(NOTEBOOK);
+  let optimizando = false;
+  $('b-abc').onclick = () => {
+    if (optimizando) return; optimizando = true; $('b-abc').disabled = true;
+    const gen = abcGenerador(); const costoManual = costo(ganancias());
+    const paso = () => {
+      const t0 = performance.now(); let r;
+      do { r = gen.next(); if (!r.done) ultimo = r.value; } while (!r.done && performance.now() - t0 < 12);
+      if (!r.done) { const e = r.value; dibujarABC(e);
+        $('abc-txt').innerHTML = `Ciclo ${e.c} de ${e.ciclos}: mejor K<sub>p</sub> = ${e.mejor[0].toFixed(2)}, K<sub>i</sub> = ${e.mejor[1].toFixed(3)}, K<sub>d</sub> = ${e.mejor[2].toFixed(1)}, costo J = ${e.fMejor.toFixed(3)}`;
+        requestAnimationFrame(paso); }
+      else { dibujarABC(ultimo); fijarGanancias(ultimo.mejor);
+        $('abc-txt').innerHTML = `Ciclo ${ultimo.c} de ${ultimo.ciclos}: mejor K<sub>p</sub> = ${ultimo.mejor[0].toFixed(2)}, K<sub>i</sub> = ${ultimo.mejor[1].toFixed(3)}, K<sub>d</sub> = ${ultimo.mejor[2].toFixed(1)}, costo J = ${ultimo.fMejor.toFixed(3)}`; optimizando = false; $('b-abc').disabled = false;
+        $('abc-txt').innerHTML += `<br>Listo. Las ganancias ya están aplicadas al estanque. Costo de las ganancias que tenías: ${costoManual.toFixed(2)}.`; }
+    };
+    let ultimo = null; $('abc-txt').textContent = 'Optimizando...'; requestAnimationFrame(paso);
+  };
+
+  // ---------------- Bucle en tiempo real ----------------
+  let acum = 0, prev = performance.now();
+  function bucle(ahora) {
+    acum += Math.min(0.2, (ahora - prev) / 1000) * +$('vel').value; prev = ahora;
+    const ref = +$('ref').value, s = +$('cons').value / 100, g = ganancias();
+    while (acum >= DT) { pasoPlanta(P, g, ref, s, RUIDO * gaussLibre()); t += DT; acum -= DT; hist.push({ h: P.h, ref }); if (hist.length > 600) hist.shift(); }
+    dibujarTanque(ref); dibujarSerie();
+    $('k-h').textContent = P.h.toFixed(3); $('k-u').textContent = P.u.toFixed(2); $('k-e').textContent = (100 * (ref - P.h)).toFixed(1);
+    requestAnimationFrame(bucle);
+  }
+  sliders.forEach(mostrar); fijarGanancias(MANUAL); requestAnimationFrame(bucle);
+  window._costo = costo;
+})();
+</script>
+</body>
+</html>

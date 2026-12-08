@@ -11,3 +11,7 @@ Notebooks y trabajos del curso Sistemas Bio-Inspirados (Magíster en IA, UAI).
 | [`persecucion-abc/`](persecucion-abc/) | Persecución con ABC: un perseguidor con inercia caza a un conejo, a un ciervo o a ti, con red entrenada y con ABC en vivo. Incluye informe en PDF |
 
 Todos los notebooks están pensados para correr en Google Colab y solo usan NumPy y Matplotlib.
+
+## Simuladores web
+
+Cada tema trae un `simulador.html` autónomo y responsivo, que funciona en el computador y en el celular. [`index.html`](index.html) los reúne en una sola página de inicio.

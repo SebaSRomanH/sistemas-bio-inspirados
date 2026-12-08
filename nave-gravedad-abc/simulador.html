@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nave entre dos planetas: neuroevolución con colonia de abejas</title>
+<meta name="claude:search" content="Simulador de neuroevolución: una nave controlada por una red neuronal vuela entre dos planetas con gravedad hacia un objetivo. Se arrastran origen, objetivo y planetas, se ajusta el peso del combustible y una colonia artificial de abejas especializa a la nave en tiempo real. Vista espacial en modo oscuro con trayectorias de toda la colmena.">
+<style>
+  body { margin:0; background:#191919; color:#efefef; font-family: Inter, system-ui, -apple-system, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:14px; }
+  h1 { font-size:19px; margin:4px 0 4px; }
+  .sub { color:#9c9c9c; margin:0 0 12px; line-height:1.45; font-size:14px; }
+  .nota { color:#9c9c9c; font-size:12.5px; line-height:1.45; margin-top:12px; }
+  a { color:#338ced; }
+  /* El simulador se adapta al ancho de la pantalla */
+  #simNave { max-width:100% !important; padding:10px !important; }
+  #simNave canvas.mundo { width:min(100%, 560px) !important; height:auto !important; aspect-ratio:1/1; }
+  #simNave button { padding:9px 12px !important; font-size:14px; }
+  #simNave input[type=number] { font-size:14px; width:64px !important; }
+  @media (max-width: 640px) { #simNave > div { gap:10px !important; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Nave entre dos planetas: neuroevolución con colonia de abejas</h1>
+<p class="sub">Una red neuronal maneja los cuatro propulsores de la nave (N, S, E, O, o apagado). Sus pesos se entrenaron con el algoritmo de colonia artificial de abejas: cada abeja es una nave. Arrastra el origen, el objetivo o los planetas, o escribe sus coordenadas, y mira cómo la colmena se especializa en tiempo real.</p>
+<div id="simNave" style="font-family: Inter, system-ui, sans-serif; color:#efefef; background:#191919; padding:14px; border-radius:10px; max-width:960px;">
+  <div style="display:flex; gap:16px; flex-wrap:wrap;">
+    <canvas class="mundo" width="560" height="560" style="background:#111; border-radius:8px; cursor:crosshair; touch-action:none; flex:none; align-self:flex-start; width:560px; height:560px; max-width:100%;"></canvas>
+    <div style="flex:1; min-width:270px; font-size:13px; line-height:1.5;">
+      <div style="font-size:16px; font-weight:700; margin-bottom:4px;">Colmena de naves</div>
+      <div style="color:#9c9c9c; margin-bottom:8px;">
+        <b style="color:#efefef;">Arrastra</b> el origen <span style="color:#00a888;">&#9632;</span>, el objetivo <span style="color:#d28e05;">&#8853;</span> o los planetas.
+        Un <b style="color:#efefef;">clic</b> en el espacio vacío mueve el objetivo, y <b style="color:#efefef;">Shift + clic</b> mueve el origen.
+        Cada cambio reinicia la colmena desde el piloto general, que se especializa en tiempo real.
+      </div>
+      <div class="aviso" style="color:#eb6263; font-size:12px; min-height:16px; margin-bottom:4px;"></div>
+      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+        <button class="b-pausa" style="background:#338ced; color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer;">Pausar</button>
+        <button class="b-reset" style="background:#2c2c2c; color:#efefef; border:0; border-radius:6px; padding:6px 12px; cursor:pointer;">Volver al piloto general</button>
+      </div>
+      <label style="color:#9c9c9c;">Velocidad de entrenamiento: <span class="v-vel">8</span> ciclos/s</label><br>
+      <input class="r-vel" type="range" min="1" max="40" value="8" style="width:100%; margin-bottom:6px;">
+      <label style="color:#9c9c9c;">Peso del combustible en el costo (&alpha;): <input class="n-alfa" type="number" min="0" max="1" step="0.05" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></label><br>
+      <input class="r-alfa" type="range" min="0" max="100" value="40" style="width:100%; margin-bottom:2px;">
+      <div style="display:flex; justify-content:space-between; color:#777; font-size:11px; margin-bottom:8px;"><span>llegar rápido</span><span>gastar poco motor</span></div>
+      <details style="margin-bottom:8px;" open>
+        <summary style="color:#9c9c9c; cursor:pointer;">Posiciones (de 0 a 1; también puedes arrastrar)</summary>
+        <table class="t-pos" style="width:100%; border-collapse:collapse; margin-top:4px;">
+          <tr><td></td><td style="color:#777; text-align:center;">x</td><td style="color:#777; text-align:center;">y</td></tr>
+          <tr><td style="color:#00a888;">Origen</td><td><input data-o="origen" data-c="0" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td><td><input data-o="origen" data-c="1" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td></tr>
+          <tr><td style="color:#d28e05;">Objetivo</td><td><input data-o="objetivo" data-c="0" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td><td><input data-o="objetivo" data-c="1" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td></tr>
+          <tr><td style="color:#338ced;">Planeta azul</td><td><input data-o="p0" data-c="0" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td><td><input data-o="p0" data-c="1" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td></tr>
+          <tr><td style="color:#e76624;">Planeta naranjo</td><td><input data-o="p1" data-c="0" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td><td><input data-o="p1" data-c="1" type="number" step="0.01" min="0.01" max="0.99" style="width:58px; background:#111; color:#efefef; border:1px solid #2c2c2c; border-radius:4px; padding:2px 4px; font-variant-numeric:tabular-nums;"></td></tr>
+        </table>
+      </details>
+      <table style="width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;">
+        <tr><td style="color:#9c9c9c;">Ciclo ABC</td><td class="s-ciclo" style="text-align:right;">0</td></tr>
+        <tr><td style="color:#9c9c9c;">Mejor costo</td><td class="s-costo" style="text-align:right;">-</td></tr>
+        <tr><td style="color:#9c9c9c;">Mejor nave</td><td class="s-res" style="text-align:right;">-</td></tr>
+        <tr><td style="color:#9c9c9c;">Motor encendido</td><td class="s-motor" style="text-align:right;">-</td></tr>
+        <tr><td style="color:#9c9c9c;">Naves que llegan</td><td class="s-pob" style="text-align:right;">-</td></tr>
+        <tr><td style="color:#9c9c9c;">Exploradoras</td><td class="s-expl" style="text-align:right;">0</td></tr>
+      </table>
+      <canvas class="curva" width="280" height="120" style="margin-top:8px; background:#111; border-radius:6px; width:100%;"></canvas>
+      <div style="color:#9c9c9c; font-size:12px; margin-top:6px;">
+        <span style="color:#338ced;">&#9644;</span> mejor nave &nbsp;
+        <span style="color:#e76624;">&#8226;</span> motor encendido &nbsp;
+        <span style="color:#777;">&#9644;</span> otras abejas &nbsp;
+        <span style="color:#eb6263;">&#9670;</span> exploradora nueva
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const DATA = {"planetas": [[0.38, 0.58], [0.66, 0.36]], "gm": [0.0025, 0.0035], "rPlaneta": [0.05, 0.06], "eps": 0.02, "inicio": [0.08, 0.1], "objetivo": [0.85, 0.82], "empuje": 0.2, "dt": 0.04, "pasos": 250, "rMeta": 0.04, "nIn": 17, "nH": 8, "nOut": 5, "skip": true, "theta": [-1.8059159405099328, 2.398471964761764, 1.7099681764067358, -1.6674504750629195, -1.288926861254115, -4.0, -0.5366491323589337, -4.0, 1.5631476664528947, 0.415447032561907, 1.2861368524690797, 1.799440529857478, 0.14389571982386223, 1.2403096235744873, -1.746531657469617, -4.0, 1.1675261501087197, 2.2614341338069233, 0.3041783777655906, 4.0, 1.8192154033961443, -2.1488557725230066, -3.586148620826842, -0.12739136228736525, -3.6594298650210546, 0.9244296312439939, -1.6132473152709264, 3.2522330044922256, 1.4189512177767725, -0.30098201321495127, 0.4545044346637961, -3.177778463707861, -2.141141139763249, -3.4445749070894, 3.4117695211212773, -0.1726486631376996, 0.0809648511001615, 4.0, 2.7443328260133812, -1.2862490254019854, 0.9067521008974135, 4.0, 2.233923681827218, 0.37566156827498015, 0.8173832840749681, 2.047993490880039, -0.3425923587370021, -0.6465316465163105, 1.5572396014013725, -0.9552410523402046, 0.04621827169918792, -2.607550679902154, 0.5969782125887751, -0.04262466150761342, 2.8526459705277762, -0.16952077746139127, -1.8144192463142252, 0.3650864043383044, 0.3428041491385847, -1.4425569181460283, 2.0388476977351067, -0.31116265570030865, -0.7064413690833247, 0.017598607700410968, 4.0, 0.799460852609415, 4.0, 4.0, -0.18621068206388663, 0.008931009765601239, -2.8859674434798857, -4.0, 1.017152253684265, -2.862904255452369, 0.7263677930439485, -4.0, -1.2299722082696598, 0.2710850728938722, 0.47351543036195753, -0.2697575718574339, -0.4277155702622102, 0.032845699301596476, 0.15281404548582955, -4.0, -4.0, -3.1883452910093033, 0.9739642366126733, -1.351787879168703, 0.269854636098796, 0.13335636258643735, 3.399352489175238, -2.59294782105232, -0.5078135559281184, 0.33526253797018024, 0.7730695821282787, 0.8854390768793656, -2.0571560882619555, -1.0297520356271104, -0.4012779595067311, -4.0, -1.3113195553123056, -0.07182517964345869, 0.15794986375113773, -1.882305138252509, 2.7827698483498637, 0.9542153014676283, -0.2518768198835646, -2.5763498561947222, 2.8032855071043787, 2.821776363214701, -0.8118149423748878, -1.2244825048982166, 0.06644767034160198, -0.6791574633807337, -0.048770871270662416, -0.9934252403997368, 0.11664096340360489, -1.7850485999612595, 2.2625165835599432, 4.0, 1.6138096133097346, 4.0, 4.0, 4.0, 1.3419117957197606, 1.9849593661939093, -0.5096668535154001, 1.7290796066450054, -1.2014731545642523, 0.7020106635822527, -0.7554490925384347, 4.0, -2.7302291021289307, 0.6665247030932173, 0.4898641660216221, 0.020840205988105487, 1.5371705511148703, -1.366373624326223, 0.11978304736871381, -0.14249587192228244, -0.41138234042982225, 4.0, -1.324428061407588, -1.3679538145691643, -1.7109845080347388, 0.9296528167566515, -4.0, -1.6799241869913333, -0.5088681821377998, -4.0, -0.6700459805404606, 4.0, 0.9284854557432339, 0.11650642900596136, 0.7569606403639633, -1.6057890298744548, -0.8880825937836219, -0.13032973327693176, -1.9003747067948158, -1.532887080173385, -1.4327724503369594, -0.1934797903830213, 0.5021181809134652, -1.3033109919326242, -0.5067272089197012, -0.062329433619929486, 0.8204829886468618, -1.0022988103737478, -1.2475834976788727, 4.0, 2.330758967955971, -0.35218593329579656, 2.2251848696339254, 1.1967383415158024, 4.0, 0.003852577695935916, -4.0, -1.6050341920771318, -1.4117971432977607, -0.011479735029503835, 3.0320588078070427, 2.1858137928539674, 1.0599034163898693, 0.09091193222474986, -3.876468036652916, -0.06591541774472709, 2.932321347027166, 2.207715784560964, 3.2121966462194584, -4.0, -0.571372711173296, 1.1005290738062445, 2.9109572009709237, 0.031114243396561075, -0.0993708935739025, -3.6612745983743507, 2.073934749401828, 2.6495511186090552, -2.00204111070872, 4.0, -1.6271393459453836, -0.48735470817766213, 2.49077523743461, -1.1953689805030714, 4.0, -0.20288658749308786, 0.36406133262329865, 1.476911031048552, 2.747298782042692, 0.2180638657300462, 2.513101098381556, 0.7519041768830099, -2.9568686029684943, -0.7557197635619035, 0.7532818269716106, -0.10236535654673018, 1.1533307023838884, -0.4951405249318994, -0.3289475697657372, -0.45062354187615866, 1.6492120571710494, -1.6558656429992347, -0.7645208074898603, -0.08450535296910039, -0.9882580204615977, -0.8857429992747898, -2.117614888790355, -3.5016400614303, -1.6598817584654504, 3.948427397014019, -2.8922521110594874, 0.8460566411106447, 0.8823494876407482, 1.3999417428521461, -2.421533736922781, -0.3970294241515914, 0.5462729755778165, -3.8767991271776037, -0.2146383872907141, 2.293501800505649, 0.3570759266197619, -0.9631730575665984, 0.11700780943622502, 3.585193471507096, 1.1983183285341168, -1.9872274125118419, -0.9736645941169566, -2.3369405272332737, 0.6836090299261943, 2.8676642097783263, -0.9252209606976276, -4.0, 0.5996113743677712, -1.7680163372053255, -0.5257484813053106, -2.913367774170876, -0.2658178128028347, -2.1590252685909213, 2.9103768345667245, -1.2198407066186965, -2.654797420077104, -0.5405301944045595, 3.5443886840549177, -0.37342468771082415, -1.2454176932482846, -0.37018904631767036, 0.40135833394932735, -3.5838059797928867, -1.7124280639846547, 0.465791527895256, 0.8932299942790424, -0.4178322026056084, 4.0, -0.2670574971422417], "alfa": 0.4, "abc": {"SN": 20, "MR": 0.2, "limW": 4.0, "sigma": 0.3, "limit": 100, "maxCiclos": 300}};
+  const root = document.getElementById('simNave');
+  const cv = root.querySelector('.mundo'), ctx = cv.getContext('2d');
+  const cc = root.querySelector('.curva'), cctx = cc.getContext('2d');
+  const W = cv.width, P = DATA.planetas.length;
+  const nI = DATA.nIn, nH = DATA.nH, nO = DATA.nOut;
+  const D = nI * nH + nH + nH * nO + nO + (DATA.skip ? nO * nI : 0);
+  const DIRS = [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]];
+  const px = (x) => x * W, py = (y) => (1 - y) * W;
+  let planetas = DATA.planetas.map((p) => p.slice());
+  let obj = DATA.objetivo.slice(), inicio = DATA.inicio.slice(), alfa = DATA.alfa;
+
+  // ---------- Física y sensores (mismas ecuaciones que en Python) ----------
+  function gravedad(x, y) {
+    let gx = 0, gy = 0; const g = [], d = [], r = [];
+    for (let p = 0; p < P; p++) {
+      const rx = planetas[p][0] - x, ry = planetas[p][1] - y;
+      const d2 = rx * rx + ry * ry, dd = Math.sqrt(d2);
+      const k = DATA.gm[p] / Math.pow(d2 + DATA.eps * DATA.eps, 1.5);
+      g.push([k * rx, k * ry]); d.push(dd); r.push([rx, ry]); gx += k * rx; gy += k * ry;
+    }
+    return { g, d, r, gx, gy };
+  }
+  function sensores(x, y, vx, vy, ox, oy, out) {
+    const G = gravedad(x, y), rx = ox - x, ry = oy - y, dt = Math.sqrt(rx * rx + ry * ry) + 1e-9;
+    let i = 0;
+    out[i++] = 2 * rx; out[i++] = 2 * ry; out[i++] = dt; out[i++] = rx / dt; out[i++] = ry / dt;
+    out[i++] = 3 * vx; out[i++] = 3 * vy;
+    for (let p = 0; p < P; p++) {
+      out[i++] = G.d[p]; out[i++] = G.r[p][0] / G.d[p]; out[i++] = G.r[p][1] / G.d[p];
+      out[i++] = Math.hypot(G.g[p][0], G.g[p][1]) / DATA.empuje;
+    }
+    out[i++] = G.gx / DATA.empuje; out[i++] = G.gy / DATA.empuje;
+    return G;
+  }
+  const h = new Float64Array(nH), xin = new Float64Array(nI);
+  const o1 = nH * nI, o2 = o1 + nH, o3 = o2 + nO * nH, o4 = o3 + nO;
+  function accion(th, x) {
+    for (let j = 0; j < nH; j++) {
+      let s = th[o1 + j];
+      for (let i = 0; i < nI; i++) s += th[j * nI + i] * x[i];
+      h[j] = Math.tanh(s);
+    }
+    let best = 0, bv = -Infinity;
+    for (let k = 0; k < nO; k++) {
+      let s = th[o3 + k];
+      for (let j = 0; j < nH; j++) s += th[o2 + k * nH + j] * h[j];
+      if (DATA.skip) for (let i = 0; i < nI; i++) s += th[o4 + k * nI + i] * x[i];
+      if (s > bv) { bv = s; best = k; }
+    }
+    return best;
+  }
+  function volar(th, grabar) {
+    const ox = obj[0], oy = obj[1];
+    let x = inicio[0], y = inicio[1], vx = 0, vy = 0, motor = 0;
+    let dmin = Math.hypot(ox - x, oy - y), estado = 'no llega', t = DATA.pasos, dfin = 0;
+    const tray = grabar ? [[x, y, 0]] : null;
+    for (let s = 0; s < DATA.pasos; s++) {
+      const G = sensores(x, y, vx, vy, ox, oy, xin);
+      const a = accion(th, xin);
+      vx += (G.gx + DATA.empuje * DIRS[a][0]) * DATA.dt;
+      vy += (G.gy + DATA.empuje * DIRS[a][1]) * DATA.dt;
+      x += vx * DATA.dt; y += vy * DATA.dt;
+      if (a > 0) motor++;
+      if (grabar) tray.push([x, y, a]);
+      const d = Math.hypot(ox - x, oy - y); dmin = Math.min(dmin, d);
+      let choca = x < 0 || x > 1 || y < 0 || y > 1;
+      for (let p = 0; p < P; p++)
+        if (Math.hypot(planetas[p][0] - x, planetas[p][1] - y) < DATA.rPlaneta[p]) choca = true;
+      if (d < DATA.rMeta) { estado = 'llega'; t = s + 1; break; }
+      if (choca) { estado = 'choca'; t = s + 1; dfin = d; break; }
+    }
+    let costo;
+    if (estado === 'llega') costo = 0.5 * ((1 - alfa) * t / DATA.pasos + alfa * motor / DATA.pasos);
+    else if (estado === 'choca') costo = 1.5 + dfin;
+    else costo = 0.5 + dmin;
+    return { costo, estado, t, motor, tray };
+  }
+
+  // ---------- ABC (variante con tasa de modificación MR) ----------
+  const A = DATA.abc;
+  function gauss() { let u = 0; while (!u) u = Math.random(); const v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const clip = (v) => Math.max(-A.limW, Math.min(A.limW, v));
+  function cercaDelGeneral() { const t = new Float64Array(D);
+    for (let j = 0; j < D; j++) t[j] = clip(DATA.theta[j] + A.sigma * gauss()); return t; }
+  const fit = (f) => (f >= 0 ? 1 / (1 + f) : 1 + Math.abs(f));
+
+  let X, F, trial, ciclo, hist, mejorX, mejorF, nExpl, ultExpl, idxExpl = -1, corriendo = true;
+  function reiniciar() {
+    X = []; F = []; trial = [];
+    for (let i = 0; i < A.SN; i++) {
+      X.push(i === 0 ? Float64Array.from(DATA.theta) : cercaDelGeneral());
+      F.push(volar(X[i], false).costo); trial.push(0);
+    }
+    ciclo = 0; nExpl = 0; ultExpl = -99; hist = [];
+    const i = F.indexOf(Math.min(...F)); mejorX = Float64Array.from(X[i]); mejorF = F[i]; hist.push(mejorF);
+    actualizarVista();
+  }
+  function reevaluar() {   // al cambiar la importancia del combustible cambia el costo: se reevalúa sin reiniciar
+    F = X.map((t) => volar(t, false).costo); trial = trial.map(() => 0);
+    const fb = volar(mejorX, false).costo, i = F.indexOf(Math.min(...F));
+    if (F[i] < fb) { mejorX = Float64Array.from(X[i]); mejorF = F[i]; } else mejorF = fb;
+    hist = [mejorF]; ciclo = 0; actualizarVista();
+  }
+  function vecina(i) {
+    let k = Math.floor(Math.random() * (A.SN - 1)); if (k >= i) k++;
+    const v = Float64Array.from(X[i]), jf = Math.floor(Math.random() * D);
+    for (let j = 0; j < D; j++)
+      if (j === jf || Math.random() < A.MR) v[j] = clip(X[i][j] + (2 * Math.random() - 1) * (X[i][j] - X[k][j]));
+    return v;
+  }
+  function intentar(i) {
+    const v = vecina(i), fv = volar(v, false).costo;
+    if (fv < F[i]) { X[i] = v; F[i] = fv; trial[i] = 0; } else trial[i]++;
+  }
+  function cicloABC() {
+    for (let i = 0; i < A.SN; i++) intentar(i);                                // empleadas
+    const fs = F.map(fit), tot = fs.reduce((a, b) => a + b, 0);
+    for (let n = 0; n < A.SN; n++) {                                          // observadoras
+      let u = Math.random() * tot, i = 0;
+      while (u > fs[i] && i < A.SN - 1) { u -= fs[i]; i++; }
+      intentar(i);
+    }
+    const ib = F.indexOf(Math.min(...F));
+    if (F[ib] < mejorF) { mejorF = F[ib]; mejorX = Float64Array.from(X[ib]); }
+    let im = 0; for (let i = 1; i < A.SN; i++) if (trial[i] > trial[im]) im = i;  // exploradora
+    if (trial[im] > A.limit) { X[im] = cercaDelGeneral(); F[im] = volar(X[im], false).costo;
+      trial[im] = 0; nExpl++; ultExpl = ciclo; idxExpl = im; }
+    ciclo++; hist.push(mejorF);
+  }
+
+  // ---------- Dibujo ----------
+  const fondo = document.createElement('canvas'); fondo.width = fondo.height = W;
+  function pintarFondo(paso) {
+    const f = fondo.getContext('2d');
+    for (let j = 0; j < W; j += paso) for (let i = 0; i < W; i += paso) {
+      const G = gravedad((i + paso / 2) / W, 1 - (j + paso / 2) / W), m = Math.hypot(G.gx, G.gy) / DATA.empuje;
+      const t = Math.min(1, Math.max(0, (Math.log10(m + 1e-3) + 1.6) / 2.6));
+      f.fillStyle = `rgb(${20 + 30 * t},${20 + 80 * t},${20 + 150 * t})`; f.fillRect(i, j, paso, paso);
+    }
+  }
+  let trayPob = [], trayMejor = null, resMejor = null, cuadro = 0;
+  function actualizarVista() {
+    trayPob = X.map((t) => volar(t, true));
+    resMejor = volar(mejorX, true); trayMejor = resMejor.tray;
+    root.querySelector('.s-ciclo').textContent = ciclo;
+    root.querySelector('.s-costo').textContent = mejorF.toFixed(3);
+    root.querySelector('.s-res').textContent = resMejor.estado === 'llega'
+      ? `llega en ${(resMejor.t * DATA.dt).toFixed(1)} s` : resMejor.estado;
+    root.querySelector('.s-motor').textContent =
+      `${resMejor.motor} de ${resMejor.t} pasos (${(100 * resMejor.motor / Math.max(1, resMejor.t)).toFixed(0)}%)`;
+    root.querySelector('.s-pob').textContent = `${trayPob.filter((r) => r.estado === 'llega').length} de ${A.SN}`;
+    root.querySelector('.s-expl').textContent = nExpl;
+    dibujarCurva();
+  }
+  function dibujarCurva() {
+    const w = cc.width, hh = cc.height; cctx.clearRect(0, 0, w, hh);
+    const lo = Math.min(...hist), hi = Math.max(...hist) + 1e-6;
+    cctx.strokeStyle = '#2c2c2c'; cctx.beginPath(); cctx.moveTo(30, hh - 18); cctx.lineTo(w - 6, hh - 18); cctx.stroke();
+    cctx.strokeStyle = '#338ced'; cctx.lineWidth = 2; cctx.beginPath();
+    hist.forEach((v, i) => {
+      const xx = 30 + (w - 40) * i / Math.max(1, hist.length - 1), yy = 22 + (hh - 44) * (1 - (v - lo) / (hi - lo));
+      i ? cctx.lineTo(xx, yy) : cctx.moveTo(xx, yy);
+    });
+    cctx.stroke(); cctx.fillStyle = '#9c9c9c'; cctx.font = '11px sans-serif';
+    cctx.fillText('mejor costo: ' + hist[0].toFixed(3) + ' → ' + hist[hist.length - 1].toFixed(3), 34, 14);
+    cctx.fillText('ciclo', w - 34, hh - 4);
+  }
+  function linea(tr, color, ancho, hasta) {
+    ctx.strokeStyle = color; ctx.lineWidth = ancho; ctx.beginPath();
+    const n = hasta === undefined ? tr.length : Math.min(hasta, tr.length);
+    for (let i = 0; i < n; i++) i ? ctx.lineTo(px(tr[i][0]), py(tr[i][1])) : ctx.moveTo(px(tr[i][0]), py(tr[i][1]));
+    ctx.stroke();
+  }
+  function dibujar() {
+    ctx.drawImage(fondo, 0, 0);
+    planetas.forEach((p, k) => {
+      const gr = ctx.createRadialGradient(px(p[0]) - 6, py(p[1]) - 6, 2, px(p[0]), py(p[1]), DATA.rPlaneta[k] * W);
+      gr.addColorStop(0, k ? '#f0a070' : '#9fc4f5'); gr.addColorStop(1, k ? '#a8441a' : '#1f5aa8');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px(p[0]), py(p[1]), DATA.rPlaneta[k] * W, 0, 7); ctx.fill();
+    });
+    if (!arrastre) {
+      trayPob.forEach((r) => linea(r.tray, r.estado === 'llega' ? 'rgba(160,160,160,0.45)' : 'rgba(120,120,120,0.22)', 1));
+      if (ciclo - ultExpl < 4 && idxExpl >= 0) {                                   // exploradora reciente
+        const r = trayPob[idxExpl]; linea(r.tray, 'rgba(235,98,99,0.9)', 1.5);
+        const z = r.tray[0]; ctx.fillStyle = '#eb6263'; ctx.save(); ctx.translate(px(z[0]) + 14, py(z[1]) - 14);
+        ctx.rotate(Math.PI / 4); ctx.fillRect(-4, -4, 8, 8); ctx.restore();
+      }
+      linea(trayMejor, '#338ced', 2.5, cuadro + 1);
+      ctx.fillStyle = '#e76624';                                                    // pasos con motor
+      for (let i = 1; i < Math.min(cuadro + 1, trayMejor.length); i++)
+        if (trayMejor[i][2] > 0 && i % 2 === 0) { ctx.beginPath(); ctx.arc(px(trayMejor[i][0]), py(trayMejor[i][1]), 1.6, 0, 7); ctx.fill(); }
+    }
+    ctx.strokeStyle = '#d28e05'; ctx.lineWidth = 2;                                // objetivo
+    ctx.beginPath(); ctx.arc(px(obj[0]), py(obj[1]), DATA.rMeta * W, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(obj[0]) - 9, py(obj[1])); ctx.lineTo(px(obj[0]) + 9, py(obj[1]));
+    ctx.moveTo(px(obj[0]), py(obj[1]) - 9); ctx.lineTo(px(obj[0]), py(obj[1]) + 9); ctx.stroke();
+    ctx.fillStyle = '#00a888'; ctx.fillRect(px(inicio[0]) - 6, py(inicio[1]) - 6, 12, 12);   // origen
+    if (!arrastre) {
+      const q = trayMejor[Math.min(cuadro, trayMejor.length - 1)], a = q[2];        // nave
+      ctx.save(); ctx.translate(px(q[0]), py(q[1]));
+      if (a > 0) { ctx.fillStyle = '#e76624'; ctx.beginPath();
+        const fx = -DIRS[a][0], fy = DIRS[a][1];
+        ctx.moveTo(fx * 6 - fy * 4, fy * 6 + fx * 4); ctx.lineTo(fx * 16, fy * 16); ctx.lineTo(fx * 6 + fy * 4, fy * 6 - fx * 4); ctx.fill(); }
+      ctx.fillStyle = '#efefef'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#9c9c9c'; ctx.font = '12px sans-serif';
+      ctx.fillText(`t = ${(Math.min(cuadro, trayMejor.length - 1) * DATA.dt).toFixed(1)} s`, 10, 18);
+    }
+    ctx.fillStyle = '#9c9c9c'; ctx.font = '12px sans-serif'; ctx.fillText('N', W - 20, 20); ctx.fillText('↑', W - 21, 34);
+  }
+
+  // ---------- Interacción: arrastrar y hacer clic ----------
+  let arrastre = null, previo = null;
+  const aviso = (t) => { root.querySelector('.aviso').textContent = t; };
+  function punto(e) { const r = cv.getBoundingClientRect();
+    return [Math.min(0.99, Math.max(0.01, (e.clientX - r.left) / r.width)), Math.min(0.99, Math.max(0.01, 1 - (e.clientY - r.top) / r.height))]; }
+  function objetoEn(p) {
+    const cerca = (q, r) => Math.hypot(q[0] - p[0], q[1] - p[1]) < r;
+    if (cerca(inicio, 0.03)) return { tipo: 'origen' };
+    if (cerca(obj, DATA.rMeta + 0.015)) return { tipo: 'objetivo' };
+    for (let k = 0; k < P; k++) if (cerca(planetas[k], DATA.rPlaneta[k] + 0.01)) return { tipo: 'planeta', k };
+    return null;
+  }
+  function valido() {
+    const sobre = (q, m) => planetas.some((pl, k) => Math.hypot(pl[0] - q[0], pl[1] - q[1]) < DATA.rPlaneta[k] + m);
+    if (Math.hypot(planetas[0][0] - planetas[1][0], planetas[0][1] - planetas[1][1]) < DATA.rPlaneta[0] + DATA.rPlaneta[1] + 0.03)
+      return 'Los planetas no pueden tocarse.';
+    if (sobre(inicio, 0.02)) return 'El origen no puede estar sobre un planeta.';
+    if (sobre(obj, 0.02)) return 'El objetivo no puede estar sobre un planeta.';
+    if (Math.hypot(inicio[0] - obj[0], inicio[1] - obj[1]) < DATA.rMeta * 1.5) return 'El origen y el objetivo están demasiado cerca.';
+    return '';
+  }
+  const copiaEstado = () => ({ inicio: inicio.slice(), obj: obj.slice(), planetas: planetas.map((p) => p.slice()) });
+  function restaurar(s) { inicio = s.inicio; obj = s.obj; planetas = s.planetas; }
+  function refPos(o) { return o === 'origen' ? inicio : o === 'objetivo' ? obj : planetas[+o[1]]; }
+  function mostrarPosiciones() {
+    root.querySelectorAll('.t-pos input').forEach((el) => { el.value = refPos(el.dataset.o)[+el.dataset.c].toFixed(2); });
+  }
+  root.querySelectorAll('.t-pos input').forEach((el) => {
+    el.onchange = () => {
+      const v = parseFloat(el.value);
+      if (!isFinite(v)) { mostrarPosiciones(); return; }
+      previo = copiaEstado();
+      const q = refPos(el.dataset.o).slice(); q[+el.dataset.c] = Math.min(0.99, Math.max(0.01, v));
+      if (el.dataset.o === 'origen') inicio = q; else if (el.dataset.o === 'objetivo') obj = q; else planetas[+el.dataset.o[1]] = q;
+      aplicarCambio();
+    };
+  });
+  function aplicarCambio() {
+    const err = valido();
+    if (err) { restaurar(previo); aviso(err); } else aviso('');
+    mostrarPosiciones();
+    pintarFondo(4); reiniciar(); corriendo = true; root.querySelector('.b-pausa').textContent = 'Pausar';
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = punto(e); previo = copiaEstado();
+    arrastre = objetoEn(p) || { tipo: e.shiftKey ? 'origen' : 'objetivo' };
+    if (arrastre.tipo === 'origen') inicio = p; else if (arrastre.tipo === 'objetivo') obj = p;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!arrastre) { cv.style.cursor = objetoEn(punto(e)) ? 'grab' : 'crosshair'; return; }
+    const p = punto(e); cv.style.cursor = 'grabbing';
+    if (arrastre.tipo === 'origen') inicio = p;
+    else if (arrastre.tipo === 'objetivo') obj = p;
+    else { planetas[arrastre.k] = p; pintarFondo(14); }
+  });
+  cv.addEventListener('pointerup', () => {
+    if (!arrastre) return;
+    arrastre = null; cv.style.cursor = 'crosshair'; aplicarCambio();
+  });
+
+  let vel = 8, acum = 0;
+  root.querySelector('.b-pausa').onclick = (e) => { corriendo = !corriendo;
+    if (corriendo && ciclo >= A.maxCiclos) A.maxCiclos += 200;
+    e.target.textContent = corriendo ? 'Pausar' : 'Seguir entrenando'; };
+  root.querySelector('.b-reset').onclick = () => { reiniciar(); corriendo = true;
+    root.querySelector('.b-pausa').textContent = 'Pausar'; };
+  root.querySelector('.r-vel').oninput = (e) => { vel = +e.target.value; root.querySelector('.v-vel').textContent = vel; };
+  const ra = root.querySelector('.r-alfa'), na = root.querySelector('.n-alfa');
+  ra.value = Math.round(100 * alfa); na.value = alfa.toFixed(2);
+  ra.oninput = () => { na.value = (ra.value / 100).toFixed(2); };
+  na.onchange = () => { const v = Math.min(1, Math.max(0, parseFloat(na.value) || 0)); na.value = v.toFixed(2);
+    ra.value = Math.round(100 * v); ra.onchange(); };
+  ra.onchange = () => { alfa = ra.value / 100; na.value = alfa.toFixed(2); reevaluar(); corriendo = true;
+    root.querySelector('.b-pausa').textContent = 'Pausar'; };
+
+  function bucle() {
+    if (!document.body.contains(root)) return;
+    if (corriendo && !arrastre) {
+      acum += vel / 60; let hizo = false; const t0 = performance.now();
+      while (acum >= 1 && performance.now() - t0 < 40) { cicloABC(); acum -= 1; hizo = true; }
+      if (hizo) actualizarVista();
+      if (ciclo >= A.maxCiclos) { corriendo = false; root.querySelector('.b-pausa').textContent = 'Seguir entrenando'; }
+    }
+    cuadro += 2; if (trayMejor && cuadro > trayMejor.length + 40) cuadro = 0;      // la nave vuela en bucle
+    dibujar(); requestAnimationFrame(bucle);
+  }
+  // Gancho para verificar el simulador contra Python
+  root._volar = (ini, ob, pls, a) => { const s = copiaEstado(), al = alfa; inicio = ini; obj = ob; planetas = pls; alfa = a;
+    const r = volar(DATA.theta, false); restaurar(s); alfa = al; return [r.costo, r.estado, r.t, r.motor]; };
+  mostrarPosiciones(); pintarFondo(4); reiniciar(); requestAnimationFrame(bucle);
+})();
+</script>
+
+<p class="nota">La colmena parte del piloto general entrenado en el notebook. Sube el peso del combustible para ver si aprende a aprovechar la gravedad. · <a href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/tree/main/nave-gravedad-abc">Notebook y teoría</a></p>
+</main>
+</body>
+</html>

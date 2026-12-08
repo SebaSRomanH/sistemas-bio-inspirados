@@ -4,6 +4,8 @@ Notebook didáctico del algoritmo ABC (Karaboga, 2005), de la intuición a una a
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/colonia-abejas-abc/ABC_control_nivel_estanque.ipynb)
 
+**Simulador web (también en el celular):** [`simulador.html`](simulador.html). Puedes mover la referencia y el consumo en vivo, ajustar el PID u optimizarlo con ABC en el navegador.
+
 ## Contenido
 
 1. **Fundamentos**: analogía biológica, ecuaciones y pseudocódigo.
