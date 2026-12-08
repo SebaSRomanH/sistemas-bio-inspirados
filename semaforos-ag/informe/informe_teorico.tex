@@ -1,0 +1,321 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{preambulo}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Sintonía de un algoritmo genético para\\[3pt] coordinar semáforos en una red sintética\par}
+\vspace{10pt}
+{\large Sebastián Román, Israel Leiva, Alejandro Seguel, Juan Rojas}\\[2pt]
+{\small\itshape Magíster en Inteligencia Artificial $\cdot$ Sistemas Bio-Inspirados $\cdot$ Diciembre de 2026}\\[2pt]
+{\small\color{gris} Desarrollado con el apoyo de Claude (Anthropic)}\\[3pt]
+{\small\bfseries\color{intu} Versión teórica: formulación matemática completa}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=black!3,colframe=black!3,boxrule=0pt,arc=0pt,left=14pt,right=14pt,top=6pt,bottom=6pt]
+\small
+\textbf{Resumen.} Se optimiza un plan semafórico de seis parámetros (cuatro tiempos de verde y dos desfases) para una red
+sintética de $6\times6$ cruces, evaluado con un simulador de colas mesoscópico y demanda de Poisson. Sobre ese problema se
+estudia cómo el tamaño de población, el número de generaciones y las probabilidades de cruce y de mutación de un algoritmo
+genético (AG) afectan la calidad y la consistencia de las soluciones, con un diseño de un factor a la vez (10 niveles por
+parámetro, 5 semillas, 200 corridas). La probabilidad de mutación domina: la aptitud media final cae 32 puntos entre 0,02 y
+0,8, y con 0,4 o más ninguna corrida alcanza la referencia. La aptitud media de la población final se relaciona débilmente con
+el éxito ($\rho = 0{,}23$ sin el barrido de mutación). La configuración recomendada (población 30, 20 generaciones, cruce 0,7,
+mutación 0,1) logra éxito en las 5 semillas con 467 evaluaciones y reduce el costo un 8,4\,\% respecto del plan convencional
+en 30 demandas no vistas.
+
+\smallskip
+\textbf{Palabras clave:} algoritmo genético, sintonía de parámetros, control semafórico, optimización por simulación, diseño OFAT.
+\end{tcolorbox}
+
+%==========================================================
+\section{Introducción}
+Coordinar semáforos es un problema clásico de la ingeniería de tránsito. Los métodos tradicionales fijan el ciclo y los repartos
+de verde con fórmulas analíticas para un cruce aislado \cite{webster}, o ajustan los desfases de una red completa sobre un
+modelo de tráfico \cite{transyt}. Cuando el costo solo puede medirse simulando, la función objetivo es ruidosa, no
+diferenciable y costosa, y los métodos de búsqueda poblacional como los algoritmos genéticos \cite{holland,goldberg} se vuelven
+atractivos.
+
+Un AG tiene sus propios parámetros, y su desempeño depende de ellos \cite{eiben}. Este trabajo no busca el mejor plan
+semafórico posible, sino responder cómo cambian la calidad, la consistencia y el costo computacional del AG al variar cuatro
+de sus parámetros, en un problema que se pueda simular miles de veces en pocos minutos.
+
+%==========================================================
+\section{Formulación del problema}
+
+\subsection{Red y plan semafórico}
+La red es una grilla de nodos $i = (x_i, y_i) \in \{0,\dots,5\}^2$, es decir, 36 cruces que delimitan 25 manzanas
+(Figura~\ref{fig:red}a). Un nodo pertenece a una avenida principal si $x_i \in \{2,3\}$ o $y_i \in \{2,3\}$. Cada cruce
+alterna dos fases: verde Norte-Sur y verde Este-Oeste, separadas por un amarillo $A = 3$\,seg. y un todo-rojo $R = 1$\,seg.
+
+Para no optimizar 72 tiempos independientes, el plan se agrupa en un vector de seis genes
+\begin{equation}\label{eq:plan}
+x = \big(v^{p}_{NS},\, v^{p}_{EO},\, v^{\ell}_{NS},\, v^{\ell}_{EO},\, d_x,\, d_y\big) \in \Omega = [12, 60]^4 \times [0, 30]^2,
+\end{equation}
+donde $v^{p}$ y $v^{\ell}$ son los verdes (en seg.) de los cruces principales y locales, y $d_x$, $d_y$ son los desfases por
+columna y por fila. El ciclo del nodo $i$ y su reloj local son
+\begin{equation}\label{eq:reloj}
+C_i = v_{NS,i} + v_{EO,i} + 2(A+R), \qquad \tau_i(t) = \big(t + x_i\, d_x + y_i\, d_y\big) \bmod C_i ,
+\end{equation}
+y la fase vigente es verde Norte-Sur si $\tau_i < v_{NS,i}$, verde Este-Oeste si
+$v_{NS,i} + A + R \le \tau_i < v_{NS,i} + A + R + v_{EO,i}$, y despeje en el resto. El plan convencional es
+$x_0 = (30, 30, 30, 30, 0, 0)$: todos los cruces cambian a la vez.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_red.png}
+\caption{(a) Red de Mini-Manhattan. (b) Efecto del desfase en la fila 0: con $d_x = 4{,}3$\,seg. el verde Norte-Sur de cada
+columna comienza 4,3\,seg. antes que el de la columna siguiente, según \eqref{eq:reloj}.}\label{fig:red}
+\end{figure}
+
+\begin{intuicion}[: la ola verde]
+Si todos los semáforos de una avenida cambian al mismo tiempo, un auto que acaba de pasar un verde llega a la esquina siguiente
+justo cuando también puede estar en rojo. Con un desfase igual al tiempo de viaje entre cruces, el auto encuentra cada
+semáforo recién en verde: una \emph{ola verde}. Los genes $d_x$ y $d_y$ permiten que el AG descubra esa coordinación.
+\end{intuicion}
+
+\subsection{Demanda y dinámica de colas}
+Las llegadas se generan con un proceso de Poisson en cada uno de los 20 nodos del borde, con tasa
+\begin{equation}\label{eq:demanda}
+\lambda_b = \lambda_0 \, \phi(\text{día}, \text{hora}) \, \kappa_b, \qquad \lambda_0 = 0{,}03, \quad \kappa_b =
+\begin{cases} 1{,}25 & \text{si } b \text{ está en una avenida principal,}\\ 1 & \text{si no,}\end{cases}
+\end{equation}
+con $\phi = 1{,}4$ para el escenario estudiado (lunes, 08:00). Cada vehículo elige un destino uniforme entre los nodos del
+borde y sigue una ruta en L (primero un eje, después el otro, en orden aleatorio).
+
+Cada cruce mantiene dos colas FIFO, una por eje de llegada. Con verde, sale como máximo un vehículo cada $h = 2$\,seg.; el
+recorrido de una cuadra tarda $\tau_b = 8$\,seg.; y un vehículo no sale si la cola de destino ya tiene $Q = 22$ vehículos
+(bloqueo aguas abajo). No se modelan posiciones ni velocidades individuales: el enfoque es mesoscópico.
+
+\subsection{Función objetivo}
+Para una realización de la demanda $\omega$, con horizonte $T = 1.500$\,seg., $N_\omega$ vehículos ingresados y $U_\omega$
+que no terminan su viaje, se definen la espera media penalizada y la cola media:
+\begin{equation}\label{eq:costo}
+\bar w(x;\omega) = \frac{1}{N_\omega}\Big(\sum_{k} w_k + 0{,}35\, T\, U_\omega\Big), \qquad
+\bar q(x;\omega) = \frac{1}{T}\sum_{t=1}^{T} q_t , \qquad
+J(x;\omega) = 0{,}85\,\bar w + 0{,}15\,\bar q ,
+\end{equation}
+donde $w_k$ es el tiempo que el vehículo $k$ pasó en colas y $q_t$ el número de vehículos en cola en el instante $t$. La
+penalización evita que un plan mejore el promedio reteniendo autos. Como $J$ es aleatorio, el AG maximiza una aproximación
+por promedio muestral con $M = 4$ realizaciones fijas, comunes a todos los candidatos:
+\begin{equation}\label{eq:aptitud}
+f(x) = -\frac{1}{M}\sum_{m=1}^{M} J(x;\omega_m) .
+\end{equation}
+Usar las mismas $\omega_m$ para todos los planes es una técnica de números aleatorios comunes: las diferencias entre planes
+no se confunden con diferencias de demanda. El plan convencional tiene $-f(x_0) = 82{,}28$.
+
+%==========================================================
+\section{Algoritmo genético}
+El Algoritmo~\ref{alg:ag} resume el AG. La población inicial es uniforme en $\Omega$, salvo el primer individuo, que es el
+plan convencional (\emph{sembrado}).
+
+\begin{algorithm}[H]
+\small
+\caption{Algoritmo genético para el plan semafórico}\label{alg:ag}
+\begin{algorithmic}[1]
+\Require $N$, $G$, $p_c$, $p_m$; elitismo $e = 2$; torneo $k = 3$
+\State $P \gets N$ planes uniformes en $\Omega$; \ $P_1 \gets x_0$
+\For{$g = 0, \dots, G$}
+  \State evaluar $f(x)$, $\forall x \in P$ \eqref{eq:aptitud}; actualizar el mejor plan $x^*$; si $g = G$, terminar
+  \State $P' \gets$ los $e$ mejores de $P$ \Comment{elitismo}
+  \While{$|P'| < N$}
+    \State $a, b \gets$ torneo de $k$ en $P$ (dos veces) \Comment{selección}
+    \State con prob.\ $p_c$: \ $a, b \gets \lambda \odot a + (1-\lambda) \odot b,\ \lambda \odot b + (1-\lambda) \odot a$ \Comment{cruce}
+    \State con prob.\ $p_m$ por gen: \ $x_j \gets x_j + \mathcal{N}(0, \sigma_j^2)$ \Comment{mutación}
+    \State $P' \gets P' \cup \{\Pi_\Omega(a), \Pi_\Omega(b)\}$
+  \EndWhile
+  \State $P \gets P'$
+\EndFor
+\Ensure $x^*$ y la aptitud media de la población final
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Operadores.} El torneo elige el mejor de $k=3$ individuos tomados al azar. El cruce es aritmético por gen, con
+$\lambda_j \sim U(0,1)$ independientes; los hijos quedan dentro del hiperrectángulo que definen sus padres \cite{michalewicz}.
+La mutación suma ruido gaussiano con $\sigma_j = 0{,}12\,(u_j - l_j)$, es decir, $\sigma \approx 5{,}8$\,seg. en los verdes y
+$3{,}6$\,seg. en los desfases. $\Pi_\Omega$ recorta cada gen a su rango. Como la mutación actúa gen a gen, el número de genes
+mutados por hijo sigue una binomial:
+\begin{equation}\label{eq:binomial}
+\mathbb{E}[\text{genes mutados}] = 6\,p_m, \qquad \Pr(\text{al menos uno}) = 1 - (1 - p_m)^6 .
+\end{equation}
+Con $p_m = 0{,}1$, el 47\,\% de los hijos cambia, casi siempre en un solo gen; con $p_m = 0{,}4$, el 95\,\% cambia, en 2,4
+genes en promedio.
+
+\textbf{Diversidad.} Se mide como la desviación estándar media de los genes normalizados:
+\begin{equation}\label{eq:div}
+D(P) = \frac{1}{6}\sum_{j=1}^{6} \operatorname{sd}_{x \in P}\!\left(\frac{x_j - l_j}{u_j - l_j}\right),
+\end{equation}
+que vale cerca de $1/\sqrt{12} \approx 0{,}29$ en una población uniforme y 0 en una población de clones.
+
+\textbf{Costo computacional.} Los planes repetidos se guardan en una tabla (memoización), de modo que el costo es el número de
+evaluaciones \emph{únicas} de \eqref{eq:aptitud}, acotado por $N(G+1)$. En la referencia la cota es 525 y el valor observado
+es 383, porque los élites y los clones no se vuelven a simular.
+
+%==========================================================
+\section{Diseño experimental}
+Se usa un diseño de un factor a la vez (OFAT): se varía un parámetro en 10 niveles y los demás quedan en la referencia
+$(N, G, p_c, p_m) = (25, 20, 0{,}7, 0{,}1)$ (Tabla~\ref{tab:niveles}). Cada configuración se ejecuta con las mismas 5 semillas
+del AG (20260 a 20264). En total son 200 corridas; como una corrida de $G$ generaciones contiene el historial de cualquier
+corrida más corta con la misma semilla, bastan 140 ejecuciones reales.
+
+\begin{table}[H]
+\centering\small
+\caption{Niveles evaluados (referencia en negrita).}\label{tab:niveles}
+\begin{tabular}{ll}
+\toprule
+Parámetro & Niveles \\
+\midrule
+Tamaño de población $N$ & 8, 12, 16, 20, \textbf{25}, 30, 36, 44, 56, 72 \\
+Generaciones $G$ & 5, 10, \textbf{20}, 30, 40, 50, 60, 70, 80, 90 \\
+Probabilidad de cruce $p_c$ & 0,0; 0,1; \dots; 0,6; \textbf{0,7}; 0,8; 0,9 \\
+Probabilidad de mutación $p_m$ & 0,01; 0,02; \textbf{0,1}; 0,2; \dots; 0,8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Métricas.} (A) Aptitud media de la población final, $\bar f_G = \frac{1}{N}\sum_{x \in P_G} f(x)$, reportada como
+media $\pm$ desviación estándar de las 5 corridas. (B) Éxito: como $\Omega$ es continuo, no hay un óptimo conocido por
+búsqueda exhaustiva, así que una corrida es exitosa si
+\begin{equation}\label{eq:exito}
+-f(x^*) \le (1 - u)\,\big(-f(x_0)\big), \qquad u = 0{,}10 \ \Rightarrow\ -f(x^*) \le 74{,}05 .
+\end{equation}
+(C) Costo computacional, en evaluaciones únicas.
+
+\textbf{Experimentos complementarios.} Además del barrido se evalúan: la referencia sin sembrar $x_0$; la combinación de los
+mejores niveles OFAT $(30, 30, 0{,}6, 0{,}1)$; la sensibilidad del éxito a $u$; y una validación fuera de muestra en 30
+realizaciones nuevas de la demanda (semillas 50000 a 50029), donde también se compara un plan aleatorio uniforme en $\Omega$.
+
+%==========================================================
+\section{Resultados}
+
+\subsection{Convergencia}
+La Figura~\ref{fig:conv} muestra la dinámica media de la referencia. Con sembrado, el mejor costo cruza el umbral de éxito
+cerca de la generación 12 y se estanca en 73,5; la media de la población queda unos 5 puntos por encima, porque la mutación
+introduce cada generación individuos peores. La diversidad cae de 0,27 a 0,03 en unas 10 generaciones y luego se mantiene.
+Sin sembrado, la diversidad sigue la misma curva, pero el mejor costo se queda en 77,5 a las 20 generaciones y en 76,5 a las
+40: la población converge antes de encontrar la región de los buenos planes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_convergencia.png}
+\caption{Configuración de referencia, promedio de 5 semillas. (a) Costo del mejor plan (continua) y media de la población
+(discontinua). (b) Diversidad \eqref{eq:div}.}\label{fig:conv}
+\end{figure}
+
+\subsection{Efecto de los parámetros}
+La Figura~\ref{fig:param} muestra las dos métricas en los 40 niveles, y la Tabla~\ref{tab:res} resume tres niveles por
+parámetro.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_parametros.png}
+\caption{Aptitud media de la población final (media $\pm$ desv. estándar, arriba) y porcentaje de éxito (abajo). En azul,
+el nivel de referencia.}\label{fig:param}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Resultados por configuración (5 semillas).}\label{tab:res}
+\begin{tabular}{llcccc}
+\toprule
+Parámetro & Valor & $\bar f_G$ (media $\pm$ d.e.) & Éxito [\%] & Mejor costo medio & Evaluaciones \\
+\midrule
+$N$ & 8 & $-78{,}9 \pm 2{,}2$ & 20 & 74,7 & 86 \\
+ & 30 & $-79{,}0 \pm 2{,}7$ & 100 & 73,3 & 467 \\
+ & 72 & $-80{,}2 \pm 1{,}4$ & 100 & 73,2 & 1.235 \\
+\midrule
+$G$ & 5 & $-84{,}7 \pm 1{,}5$ & 0 & 77,9 & 115 \\
+ & 20 (ref.) & $-78{,}9 \pm 1{,}6$ & 100 & 73,5 & 383 \\
+ & 90 & $-81{,}2 \pm 3{,}1$ & 100 & 73,3 & 1.439 \\
+\midrule
+$p_c$ & 0,0 & $-78{,}4 \pm 1{,}5$ & 100 & 73,9 & 226 \\
+ & 0,6 & $-77{,}4 \pm 0{,}5$ & 100 & 73,5 & 363 \\
+ & 0,9 & $-79{,}3 \pm 1{,}8$ & 20 & 74,3 & 444 \\
+\midrule
+$p_m$ & 0,02 & $-76{,}2 \pm 2{,}7$ & 40 & 74,3 & 262 \\
+ & 0,1 (ref.) & $-78{,}9 \pm 1{,}6$ & 100 & 73,5 & 383 \\
+ & 0,8 & $-108{,}1 \pm 14{,}3$ & 0 & 77,3 & 485 \\
+\midrule
+\multicolumn{2}{l}{Referencia sin sembrado} & $-83{,}8 \pm 2{,}5$ & 0 & 77,5 & 388 \\
+\multicolumn{2}{l}{Combinada $(30, 30, 0{,}6, 0{,}1)$} & $-81{,}8 \pm 4{,}1$ & 100 & 73,6 & 635 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Validación fuera de muestra}
+En 30 demandas no vistas, los 10 planes de la referencia y de la configuración recomendada superan al plan convencional en
+todas. La mejora media baja de 10,8\,\% en las 4 demandas de entrenamiento a 8,3\,\%, señal de un sobreajuste leve a la
+aproximación \eqref{eq:aptitud}. La Tabla~\ref{tab:cmp} y la Figura~\ref{fig:cmp} comparan además un plan aleatorio.
+
+\begin{table}[H]
+\centering\small
+\caption{Plan aleatorio, plan convencional y planes del AG (configuración recomendada, 5 planes) en 30 demandas no vistas.}\label{tab:cmp}
+\begin{tabular}{lccccc}
+\toprule
+Plan & Costo & Cola media & Espera por auto & Terminados & Mejora vs.\ base \\
+\midrule
+Aleatorio & $219{,}2 \pm 49{,}4$ & 150,6 & 170,2 seg. & 71,7\,\% & $-164\,\%$ \\
+Convencional $x_0$ & $83{,}0 \pm 3{,}1$ & 49,8 & 56,4 seg. & 93,7\,\% & -- \\
+AG (recomendada) & $76{,}0 \pm 3{,}6$ & 44,8 & 50,7 seg. & 94,0\,\% & $+8{,}4\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_comparacion.png}
+\caption{Evolución promedio en 30 demandas no vistas. La cola del plan aleatorio crece sin límite: sus desfases (10,6 y
+23,7\,seg.) descoordinan la red y el bloqueo aguas abajo se propaga.}\label{fig:cmp}
+\end{figure}
+
+%==========================================================
+\section{Discusión}
+
+\textbf{¿Qué parámetros influyen más en la calidad?} $p_m$, con diferencia: $\bar f_G$ cae 32 puntos entre 0,02 y 0,8.
+$G$ solo importa por debajo de 20. Las diferencias debidas a $N$ y $p_c$ son menores que una desviación estándar, así que
+con 5 semillas no se distinguen del ruido; por ejemplo, el éxito no es monótono en $p_c$.
+
+\textbf{¿Más población o más generaciones siempre mejoran?} No. Desde $G = 20$ el éxito es 100\,\% y el mejor costo se
+estanca (73,5 con 20 y 73,3 con 90). Con un costo computacional parecido, $N = 72$ (1.235 evaluaciones) llega a 73,2 y
+$G = 80$ (1.288) a 73,3: lo que importa es el número total de evaluaciones, no cómo se reparte.
+
+\textbf{¿Qué pasa con probabilidades extremas?} Con $p_m \le 0{,}02$ la población converge prematuramente: $D$ cae a
+0,002--0,009 (0,031 en la referencia) y el éxito baja a 40\,\%. Con $p_m \ge 0{,}4$, según \eqref{eq:binomial} casi todos los
+hijos reciben varios saltos de 3 a 6\,seg., más grandes que la región de buenos desfases, y el elitismo de 2 no alcanza para
+retener lo aprendido. Con $p_c = 0$ el éxito también es 100\,\%: en seis dimensiones, mutación y elitismo bastan para afinar.
+
+\textbf{¿Se relacionan la aptitud media final y el éxito?} Débilmente. Entre las 40 configuraciones, la correlación de
+Spearman es $\rho = 0{,}49$ (p-valor $= 0{,}001$), pero sin el barrido de mutación baja a $\rho = 0{,}23$ (p-valor $= 0{,}22$).
+El caso $p_m = 0{,}02$ tiene la mejor $\bar f_G$ del estudio ($-76{,}2$) y solo 40\,\% de éxito: una población homogénea
+promedia bien, pero explora poco. El éxito depende del mejor individuo ($\rho = -0{,}91$ con el mejor costo).
+
+\textbf{¿Qué configuraciones convienen y a qué costo?} El costo crece como $N(G+1)$ y la calidad se satura en torno a 73,5.
+La referencia (383 evaluaciones) y $N = 30$ (467) ya logran 100\,\% de éxito; triplicar el costo mejora menos de 0,3.
+
+\textbf{Sembrado y umbral.} Sin $x_0$ en la población inicial, el éxito cae de 100\,\% a 0\,\%. El AG, con este presupuesto,
+refina el plan convencional (sobre todo sus desfases) más que descubrir uno nuevo. Además, como el mejor costo habitual
+ronda 73,3 (mejora del 11\,\%), el éxito depende del umbral: 94\,\%, 83\,\%, 62\,\% y 3\,\% con $u$ de 6, 8, 10 y 12\,\%. Las
+conclusiones comparativas no cambian con $u$. Solo 1 de 200 corridas encontró otra región (verdes de unos 21\,seg., costo 69,9).
+
+%==========================================================
+\section{Conclusiones y trabajo futuro}
+Se recomienda $(N, G, p_c, p_m) = (30, 20, 0{,}7, 0{,}1)$ con sembrado: 100\,\% de éxito, mejor costo $73{,}3 \pm 0{,}9$ con 467
+evaluaciones, y una mejora de 8,4\,\% sobre el plan convencional en demandas no vistas. Combinar los mejores niveles OFAT
+$(30, 30, 0{,}6, 0{,}1)$ no mejoró el resultado y costó 36\,\% más. El parámetro crítico es $p_m$, que debe mantenerse cerca de
+0,1. Los planes resultantes mantienen verdes de 27 a 30\,seg. y desfases de 3 a 4,5\,seg.
+
+Como trabajo futuro: un diseño factorial para estudiar interacciones, más semillas para efectos pequeños, una inicialización
+mixta que no dependa del sembrado, más demandas de entrenamiento para reducir el sobreajuste, y un simulador microscópico
+(por ejemplo, SUMO) para validar los planes.
+
+\begin{thebibliography}{9}\small\setlength\itemsep{1pt}
+\bibitem{eiben} A.~E. Eiben y J.~E. Smith. \emph{Introduction to Evolutionary Computing}. 2.ª ed., Springer, 2015.
+\bibitem{goldberg} D.~E. Goldberg. \emph{Genetic Algorithms in Search, Optimization, and Machine Learning}. Addison-Wesley, 1989.
+\bibitem{holland} J.~H. Holland. \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
+\bibitem{michalewicz} Z.~Michalewicz. \emph{Genetic Algorithms + Data Structures = Evolution Programs}. 3.ª ed., Springer, 1996.
+\bibitem{transyt} D.~I. Robertson. \emph{TRANSYT: a traffic network study tool}. Road Research Laboratory, Report LR 253, 1969.
+\bibitem{webster} F.~V. Webster. \emph{Traffic signal settings}. Road Research Technical Paper No.~39, HMSO, Londres, 1958.
+\end{thebibliography}
+
+\end{document}

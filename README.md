@@ -9,8 +9,9 @@ Notebooks y trabajos del curso Sistemas Bio-Inspirados (Magíster en IA, UAI).
 | [`colonia-abejas-abc/`](colonia-abejas-abc/) | Algoritmo de Colonia Artificial de Abejas (ABC) aplicado al control de nivel de un estanque con tres llaves |
 | [`nave-gravedad-abc/`](nave-gravedad-abc/) | Neuroevolución con ABC: una nave controlada por una red neuronal aprende a llegar a un objetivo entre dos planetas, con simulador interactivo |
 | [`persecucion-abc/`](persecucion-abc/) | Persecución con ABC: un perseguidor con inercia caza a un conejo, a un ciervo o a ti, con red entrenada y con ABC en vivo. Incluye informe en PDF |
+| [`semaforos-ag/`](semaforos-ag/) | Algoritmo genético para coordinar los semáforos de una ciudad simulada de 6×6 cruces, con un estudio de cómo influyen sus parámetros. Incluye informe conceptual y teórico en PDF |
 
-Todos los notebooks están pensados para correr en Google Colab y solo usan NumPy y Matplotlib.
+Todos los notebooks están pensados para correr en Google Colab y solo usan NumPy y Matplotlib (el de semáforos usa además pandas).
 
 ## Simuladores web
 
