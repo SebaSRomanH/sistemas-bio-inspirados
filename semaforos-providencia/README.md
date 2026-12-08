@@ -6,6 +6,10 @@ Un algoritmo genético (AG) decide, para los 30 cruces importantes del sector, *
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SebaSRomanH/sistemas-bio-inspirados/blob/main/semaforos-providencia/AG_semaforos_Providencia.ipynb)
 
+**Simulador web (también en el celular):** [`simulador.html`](simulador.html). El plan actual y el plan del AG recorren la misma hora punta lado a lado: autos circulando y detenidos en cola, grupos de peatones cruzando, la luz de cada semáforo y los pares, cedas y rotondas. Los indicadores (autos en la red, autos detenidos, espera media y viajes por minuto) se grafican a medida que avanza el reloj. El notebook regenera esta misma página con el motor (sección 10) y la muestra dentro de Colab.
+
+![Simulador](fig_simulador.png)
+
 ![Red de Providencia](fig_red.png)
 
 ## Qué cambia respecto de Mini-Manhattan
@@ -41,7 +45,8 @@ El AG baja el costo medio un 8 %, con mejoras de entre 1 % y 12 % según el esce
 
 | Archivo | Contenido |
 |---|---|
-| `AG_semaforos_Providencia.ipynb` | Notebook autocontenido: motor de simulación, validación, calibración, AG y resultados. Con `CORRER_AG = False` carga el plan guardado y corre en menos de 1 min; con `True` corre el AG completo (unos 10 min con 2 núcleos) |
+| `simulador.html` | Simulador web autocontenido con los dos planes y los indicadores en vivo (datos incluidos, 2,6 MB) |
+| `AG_semaforos_Providencia.ipynb` | Notebook autocontenido: motor de simulación, validación, calibración, AG, resultados y simulador visual. Con `CORRER_AG = False` carga el plan guardado y corre en menos de 1 min; con `True` corre el AG completo (unos 10 min con 2 núcleos) |
 | `red.json` | La red ya construida: cruces, tramos, giros, control actual, peatones y tiempos base |
 | `red_providencia.py` | Construye `red.json` desde un archivo de OpenStreetMap: `python red_providencia.py map.osm red.json` |
 | `resultado_ag.json` | Mejor plan encontrado (genoma), historia de la evolución y validación |
