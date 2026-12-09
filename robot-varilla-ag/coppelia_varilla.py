@@ -26,8 +26,9 @@ Modo interactivo (con la ventana de la terminal activa, mirando CoppeliaSim al l
     R       reiniciar con la varilla colgando
     espacio pausa          Q   salir
 
-Modo web (--web): aparece una mano en CoppeliaSim y se abre http://localhost:8000. Arrastra sobre la página y la mano
-va hacia ese punto: choca con el carro o la varilla y los empuja de verdad, mientras la red intenta recuperarse.
+Modo web (--web): aparece una mano en CoppeliaSim y se abre http://localhost:8000. La mano anda por fuera del plano del
+robot sin tocar nada: la ubicas moviendo el mouse, y mientras mantienes apretado entra al plano y empuja de verdad el carro
+o la varilla. Al soltar, sale. La red intenta recuperarse.
 """
 import argparse, csv, json, math, os, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +44,8 @@ ALTURA_RIEL = 1.0       # altura del riel en la escena (m)
 GOLPE_VARILLA = 1.5     # modo interactivo: cambio de velocidad angular de cada golpe a la varilla (rad/s)
 EMPUJON_CARRO = 0.4     # modo interactivo: cambio de velocidad de cada empujón al carro (m/s)
 # modo web: la mano
-Y_MANO = 0.06           # la mano se mueve en el plano y = 0,06 m: alcanza al carro (|y| < 0,07) y a la varilla (y = 0,10)
+Y_MANO = 0.06           # adentro, la mano está en el plano y = 0,06 m: alcanza al carro (|y| < 0,07) y a la varilla (y = 0,10)
+Y_FUERA = 0.42          # afuera, la mano está en y = 0,42 m: no toca nada y se puede ubicar en cualquier parte
 MANO_REPOSO = (-1.25, 1.45)   # dónde espera la mano (x, z), lejos del robot
 FUERZA_MANO = 100.0     # fuerza máxima de cada articulación de la mano (N)
 FUERZA_MOTOR_MANO = 60.0      # con la mano, el motor del carro tiene una fuerza realista para que se le pueda empujar (N)
@@ -76,12 +78,20 @@ class Red:
 
 
 # ------------------------------------------------------------------ física del notebook (referencia)
+def y_objetivo(dentro, pos, objetivo, y):
+    """Profundidad pedida para la mano. Entra al plano solo cuando ya llegó por fuera al punto pedido
+    (así no arrastra nada en el camino); una vez adentro, se queda adentro mientras se mantenga apretado."""
+    afuera = y > (Y_MANO + Y_FUERA) / 2
+    cerca = math.hypot(objetivo[0] - pos[0], objetivo[1] - pos[1]) < 0.04
+    return Y_MANO if dentro and (not afuera or cerca) else Y_FUERA
+
+
 class FisicaPropia:
     nombre = 'física del notebook'
 
     def __init__(self, L, th0):
         self.L, self.th, self.w, self.x, self.v = L, th0, 0.0, 0.0, 0.0
-        self.mano, self.objetivo = list(MANO_REPOSO), list(MANO_REPOSO)
+        self.mano, self.objetivo, self.y_mano, self.dentro = list(MANO_REPOSO), list(MANO_REPOSO), Y_FUERA, False
 
     def estado(self):
         return self.th, self.w, self.x, self.v
@@ -94,18 +104,20 @@ class FisicaPropia:
 
     def reiniciar(self, th0):
         self.th, self.w, self.x, self.v = th0, 0.0, 0.0, 0.0
-        self.mano = list(MANO_REPOSO); self.objetivo = list(MANO_REPOSO)
+        self.mano, self.objetivo, self.y_mano, self.dentro = list(MANO_REPOSO), list(MANO_REPOSO), Y_FUERA, False
 
     # mano sin contacto: solo para probar la página web sin CoppeliaSim
-    def mover_mano(self, x, z):
-        self.objetivo = [x, z]
+    def mover_mano(self, x, z, dentro=False):
+        self.objetivo, self.dentro = [x, z], dentro
 
     def pos_mano(self):
-        return tuple(self.mano)
+        return self.mano[0], self.mano[1], self.y_mano
 
     def paso(self, a):
         for i in (0, 1):
             self.mano[i] += float(np.clip(GANANCIA_MANO * (self.objetivo[i] - self.mano[i]), -VEL_MANO, VEL_MANO)) * DT
+        ty = y_objetivo(self.dentro, self.mano, self.objetivo, self.y_mano)
+        self.y_mano += float(np.clip(GANANCIA_MANO * (ty - self.y_mano), -VEL_MANO, VEL_MANO)) * DT
         alfa = 1.5 / self.L * (-G_ACC * math.cos(self.th) + a * math.sin(self.th)) - B_EJE * self.w
         self.v += a * DT; self.x += self.v * DT; self.w += alfa * DT; self.th += self.w * DT
 
@@ -142,7 +154,8 @@ class FisicaCoppelia:
         sim.setFloatParam(sim.floatparam_simulation_time_step, DT)
         self.nombre = f"CoppeliaSim ({motor or 'motor por defecto'})"
         self._v, self._dv = 0.0, 0.0
-        self.con_mano, self.objetivo, self._mano = mano, list(MANO_REPOSO), tuple(MANO_REPOSO)
+        self.con_mano, self.objetivo, self.dentro = mano, list(MANO_REPOSO), False
+        self._mano = (*MANO_REPOSO, Y_FUERA)
 
         def caja(tam, pos, color, estatica, densidad, alias):
             h = sim.createPrimitiveShape(sim.primitiveshape_cuboid, tam, 0)
@@ -189,8 +202,9 @@ class FisicaCoppelia:
         sim.startSimulation()
 
     def _crear_mano(self, caja):
-        """Una mano (palma y dedos) que se mueve en el plano vertical del riel sobre dos articulaciones invisibles:
-        una horizontal y otra vertical, en control de velocidad y con fuerza limitada. Choca con el carro y la varilla."""
+        """Una mano (palma y dedos) sobre tres articulaciones invisibles en control de velocidad y con fuerza limitada:
+        a lo largo del riel (X), vertical (Z) y de profundidad (Y), para meterla al plano del robot o sacarla.
+        Choca con el carro y la varilla."""
         sim, z, y = self.sim, ALTURA_RIEL, Y_MANO
         for h in (self.carro, self.varilla):                           # ahora el carro y la varilla sí chocan
             sim.setObjectInt32Param(h, sim.shapeintparam_respondable, 1)
@@ -203,6 +217,10 @@ class FisicaCoppelia:
         jz = sim.createJoint(sim.joint_prismatic, sim.jointmode_dynamic, 0, [0.03, 0.01])
         sim.setObjectPosition(jz, [0, y, z], sim.handle_world)
         sim.setObjectOrientation(jz, [0, 0, 0], sim.handle_world)                  # desliza en Z
+        eslabon2 = caja([0.04, 0.04, 0.04], [0, y, z], [0.1, 0.1, 0.1], False, 1500, 'Mano_eslabon2')
+        jy = sim.createJoint(sim.joint_prismatic, sim.jointmode_dynamic, 0, [0.03, 0.01])
+        sim.setObjectPosition(jy, [0, y, z], sim.handle_world)
+        sim.setObjectOrientation(jy, [-math.pi / 2, 0, 0], sim.handle_world)       # desliza en Y (meter y sacar)
         piel = [0.93, 0.76, 0.62]
         partes = [caja([0.035, 0.11, 0.11], [0, y, z], piel, False, 400, 'Palma')]
         for dy, largo in ((-0.04, 0.065), (-0.013, 0.075), (0.014, 0.07), (0.041, 0.055)):
@@ -213,34 +231,42 @@ class FisicaCoppelia:
         sim.setObjectInt32Param(self.mano, sim.shapeintparam_static, 0)
         sim.setObjectInt32Param(self.mano, sim.shapeintparam_respondable, 1)
         sim.computeMassAndInertia(self.mano, 400)
-        for h in (eslabon, base):
+        for h in (eslabon, eslabon2, base):
             sim.setObjectInt32Param(h, sim.objintparam_visibility_layer, 0)          # piezas invisibles
         sim.setObjectParent(jx, base, True); sim.setObjectParent(eslabon, jx, True)
-        sim.setObjectParent(jz, eslabon, True); sim.setObjectParent(self.mano, jz, True)
+        sim.setObjectParent(jz, eslabon, True); sim.setObjectParent(eslabon2, jz, True)
+        sim.setObjectParent(jy, eslabon2, True); sim.setObjectParent(self.mano, jy, True)
         sim.setObjectParent(base, self.riel, True)
-        for j in (jx, jz):
+        for j in (jx, jz, jy):
             sim.setObjectInt32Param(j, sim.jointintparam_dynctrlmode, sim.jointdynctrl_velocity)
             sim.setJointTargetForce(j, FUERZA_MANO)
         sim.setJointInterval(jx, False, [-1.8, 3.6])
         sim.setJointInterval(jz, False, [-0.75, 1.55])
-        sim.setJointPosition(jx, MANO_REPOSO[0])                          # parte en reposo, lejos del robot
+        sim.setJointInterval(jy, False, [0.0, Y_FUERA - Y_MANO + 0.05])
+        sim.setJointPosition(jx, MANO_REPOSO[0])                          # parte en reposo, afuera y lejos del robot
         sim.setJointPosition(jz, MANO_REPOSO[1] - z)
-        self.jx, self.jz = jx, jz
+        sim.setJointPosition(jy, Y_FUERA - Y_MANO)
+        self.jx, self.jz, self.jy = jx, jz, jy
 
-    def mover_mano(self, x, z):
-        self.objetivo = [x, z]
+    def mover_mano(self, x, z, dentro=False):
+        self.objetivo, self.dentro = [x, z], dentro
 
     def pos_mano(self):
         return self._mano
 
     def _guiar_mano(self):
-        """La mano va hacia el punto pedido: velocidad = ganancia x distancia, con un tope."""
+        """La mano va hacia el punto pedido: velocidad = ganancia x distancia, con un tope. Entra al plano del robot
+        solo cuando ya llegó por fuera al punto pedido."""
         sim = self.sim
-        px, pz = sim.getJointPosition(self.jx), sim.getJointPosition(self.jz)
-        self._mano = (px, ALTURA_RIEL + pz)
-        vx = float(np.clip(GANANCIA_MANO * (self.objetivo[0] - px), -VEL_MANO, VEL_MANO))
-        vz = float(np.clip(GANANCIA_MANO * (self.objetivo[1] - ALTURA_RIEL - pz), -VEL_MANO, VEL_MANO))
-        sim.setJointTargetVelocity(self.jx, vx); sim.setJointTargetVelocity(self.jz, vz)
+        px, pz, py = sim.getJointPosition(self.jx), sim.getJointPosition(self.jz), sim.getJointPosition(self.jy)
+        pos = (px, ALTURA_RIEL + pz)
+        y = Y_MANO + py
+        self._mano = (pos[0], pos[1], y)
+        ty = y_objetivo(self.dentro, pos, self.objetivo, y)
+        v = lambda err: float(np.clip(GANANCIA_MANO * err, -VEL_MANO, VEL_MANO))
+        sim.setJointTargetVelocity(self.jx, v(self.objetivo[0] - pos[0]))
+        sim.setJointTargetVelocity(self.jz, v(self.objetivo[1] - pos[1]))
+        sim.setJointTargetVelocity(self.jy, v(ty - y))
 
     def estado(self):
         sim = self.sim
@@ -273,7 +299,7 @@ class FisicaCoppelia:
         sim.setStepping(True)
         sim.startSimulation()
         self._dv = 0.0
-        self.objetivo, self._mano = list(MANO_REPOSO), tuple(MANO_REPOSO)
+        self.objetivo, self.dentro, self._mano = list(MANO_REPOSO), False, (*MANO_REPOSO, Y_FUERA)
 
     def paso(self, a):
         # el motor lleva al carro a la velocidad del próximo paso (más el empujón, si lo hay)
@@ -407,7 +433,8 @@ PAGINA = r"""<!DOCTYPE html>
   .dato { color:#8a8f98; font-variant-numeric:tabular-nums; } .dato b { color:#e6e6e6; font-weight:600; }
 </style></head><body><main>
 <h1>Empuja el robot con la mano</h1>
-<p>Arrastra sobre el dibujo: la mano de CoppeliaSim va hacia ese punto y empuja el carro o la varilla. La red intenta recuperarse.</p>
+<p>Mueve el mouse para ubicar la mano: anda <b>por fuera</b> y no toca nada. <b>Mantén apretado</b> para meterla y empujar
+el carro o la varilla; suelta para sacarla. En el celular: toca, mantén y arrastra. La red intenta recuperarse.</p>
 <canvas id="c" width="1800" height="800"></canvas>
 <div class="barra">
   <button id="retirar">Retirar mano</button><button id="reiniciar">Reiniciar</button><button id="pausa">Pausa</button>
@@ -421,20 +448,21 @@ const W = cv.width, H = cv.height, esc = Math.min(W / (X1 - X0), H / (Z1 - Z0));
 const px = x => W / 2 + x * esc, pz = z => H - (z - Z0) * esc - (H - (Z1 - Z0) * esc) / 2;
 const mundo = (ev) => { const r = cv.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
   const off = (H - (Z1 - Z0) * esc) / 2; return [(sx - W / 2) / esc, Z0 + (H - off - sy) / esc]; };
-let E = null, arrastre = null, ultimoEnvio = 0;
+let E = null, puntero = null, apretado = false, ultimoEnvio = 0;
 const enviar = (ruta, datos) => fetch(ruta, { method: 'POST', body: JSON.stringify(datos || {}) });
-function moverA(ev) { const [x, z] = mundo(ev); arrastre = [x, z];
-  const ahora = performance.now(); if (ahora - ultimoEnvio > 33) { ultimoEnvio = ahora; enviar('/mano', { x, z }); } }
-cv.addEventListener('pointerdown', ev => { cv.setPointerCapture(ev.pointerId); moverA(ev); });
-cv.addEventListener('pointermove', ev => { if (arrastre) moverA(ev); });
-const soltar = () => { if (arrastre) enviar('/mano', { x: arrastre[0], z: arrastre[1] }); arrastre = null; };
+function mandar(forzar) { if (!puntero) return; const ahora = performance.now();
+  if (forzar || ahora - ultimoEnvio > 33) { ultimoEnvio = ahora; enviar('/mano', { x: puntero[0], z: puntero[1], dentro: apretado }); } }
+cv.addEventListener('pointermove', ev => { puntero = mundo(ev); mandar(false); });
+cv.addEventListener('pointerdown', ev => { cv.setPointerCapture(ev.pointerId); puntero = mundo(ev); apretado = true; mandar(true); });
+const soltar = () => { apretado = false; mandar(true); };
 cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
 document.getElementById('retirar').onclick = () => enviar('/orden', { orden: 'retirar' });
 document.getElementById('reiniciar').onclick = () => enviar('/orden', { orden: 'reiniciar' });
 document.getElementById('pausa').onclick = () => enviar('/orden', { orden: 'pausa' });
-function dibujarMano(x, z, a) {
+function dibujarMano(x, z, a, contorno) {
   g.save(); g.translate(px(x), pz(z)); g.scale(esc, -esc); g.globalAlpha = a;
-  g.fillStyle = '#eec29e'; g.strokeStyle = '#b98a66'; g.lineWidth = 0.004;
+  g.fillStyle = contorno ? 'rgba(0,0,0,0)' : '#eec29e'; g.strokeStyle = contorno ? '#eec29e' : '#b98a66'; g.lineWidth = contorno ? 0.006 : 0.004;
+  if (contorno) g.setLineDash([0.012, 0.01]);
   const caja = (cx, cz, w, h) => { g.beginPath(); g.roundRect(cx - w / 2, cz - h / 2, w, h, 0.008); g.fill(); g.stroke(); };
   caja(0, 0, 0.11, 0.11);
   [[-0.04, 0.065], [-0.013, 0.075], [0.014, 0.07], [0.041, 0.055]].forEach(([dy, l]) => caja(dy, 0.055 + l / 2, 0.022, l));
@@ -450,8 +478,11 @@ function dibujar() {
   g.strokeStyle = '#F2A541'; g.lineWidth = 0.022 * esc; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cz);
   g.lineTo(px(E.x + E.L * Math.cos(E.th)), pz(E.altura + E.L * Math.sin(E.th))); g.stroke();
   g.fillStyle = '#e6e6e6'; g.beginPath(); g.arc(cx, cz, 7, 0, 7); g.fill();
-  if (arrastre) dibujarMano(arrastre[0], arrastre[1], 0.25);
-  dibujarMano(E.mano[0], E.mano[1], 1);
+  if (puntero) dibujarMano(puntero[0], puntero[1], 0.35, true);
+  const adentro = E.dentro > 0.5;
+  dibujarMano(E.mano[0], E.mano[1], 0.3 + 0.7 * E.dentro, false);
+  g.fillStyle = adentro ? '#9BD17A' : '#8a8f98'; g.font = '28px system-ui';
+  g.fillText(adentro ? 'mano adentro: empujando' : 'mano afuera: no toca nada', px(E.mano[0]) - 120, pz(E.mano[1]) - 0.17 * esc);
   if (E.pausa) { g.fillStyle = '#e6e6e6'; g.font = '40px system-ui'; g.fillText('Pausa', 40, 70); }
   const f = (v, d) => v.toFixed(d).replace('.', ',');
   document.getElementById('t').textContent = f(E.t, 1); document.getElementById('dev').textContent = f(E.desvio, 1);
@@ -497,7 +528,7 @@ class Servidor:
                     d = {}
                 with yo.lock:
                     if self.path == '/mano' and 'x' in d and 'z' in d:
-                        yo.objetivo = (float(d['x']), float(d['z']))
+                        yo.objetivo = (float(d['x']), float(d['z']), bool(d.get('dentro', False)))
                     elif self.path == '/orden' and 'orden' in d:
                         yo.ordenes.append(str(d['orden']))
                 self._responder('{}', 'application/json')
@@ -535,7 +566,7 @@ def modo_web(fisica, red, th0, puerto=8000, abrir=True, max_pasos=None):
                 fisica.mover_mano(*obj)
             for o in ordenes:
                 if o == 'retirar':
-                    fisica.mover_mano(*MANO_REPOSO)
+                    fisica.mover_mano(*MANO_REPOSO, False)
                 elif o == 'reiniciar':
                     fisica.reiniciar(th0); k, inicio = 0, time.perf_counter()
                 elif o == 'pausa':
@@ -550,7 +581,8 @@ def modo_web(fisica, red, th0, puerto=8000, abrir=True, max_pasos=None):
                     print('¡Choque con el final del riel! Reinicio.')
                     fisica.reiniciar(th0); k, inicio = 0, time.perf_counter(); continue
             if k % 2 == 0 or pausa:
-                srv.publicar(dict(t=k * DT, th=th, x=x, V=V, desvio=math.degrees(desvio(th)), mano=list(fisica.pos_mano()),
+                srv.publicar(dict(t=k * DT, th=th, x=x, V=V, desvio=math.degrees(desvio(th)), mano=list(fisica.pos_mano()[:2]),
+                                  dentro=float(np.clip((Y_FUERA - fisica.pos_mano()[2]) / (Y_FUERA - Y_MANO), 0, 1)),
                                   L=fisica.L, altura=ALTURA_RIEL, xlim=red.X_LIM, pausa=pausa))
             espera = inicio + k * DT - time.perf_counter() if not pausa else 0.04
             if espera > 0:

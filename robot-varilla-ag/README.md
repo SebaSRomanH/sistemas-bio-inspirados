@@ -47,7 +47,7 @@ python coppelia_varilla.py --interactivo      # tiempo real: tú golpeas la vari
 python coppelia_varilla.py --web              # una mano en CoppeliaSim que mueves desde el navegador
 ```
 
-**La mano (modo web).** Con `--web` aparece una mano en CoppeliaSim y se abre una página en `http://localhost:8000`. Arrastras sobre el dibujo del robot y la mano va hacia ese punto: choca con el carro o la varilla y los empuja de verdad, con fuerza limitada, mientras la red intenta recuperarse. La mano se mueve sobre dos articulaciones invisibles (horizontal y vertical); en este modo el motor del carro tiene una fuerza realista (60 N) para que la mano (100 N) pueda empujarlo.
+**La mano (modo web).** Con `--web` aparece una mano en CoppeliaSim y se abre una página en `http://localhost:8000`. La mano anda **por fuera** del plano del robot sin tocar nada: la ubicas moviendo el mouse (arriba de la varilla, al lado del carro, donde quieras). **Mientras mantienes apretado, la mete** al plano y empuja de verdad el carro o la varilla, con fuerza limitada; al soltar, la saca. La red intenta recuperarse. La mano se mueve sobre tres articulaciones invisibles (a lo largo del riel, vertical y de profundidad); en este modo el motor del carro tiene una fuerza realista (60 N) para que la mano (100 N) pueda empujarlo.
 
 **Modo interactivo.** Con `--interactivo` la simulación corre en tiempo real y sin fin, y la perturbas con el teclado (con la ventana de la terminal activa, mirando CoppeliaSim al lado): `J`/`L` golpean la varilla hacia la izquierda o la derecha, `A`/`D` empujan el carro, `R` reinicia con la varilla colgando, espacio pausa y `Q` sale. Un golpe suave la red lo corrige en el acto; con dos golpes seguidos la varilla cae y la red la vuelve a levantar desde abajo.
 
