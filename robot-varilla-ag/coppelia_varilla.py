@@ -16,6 +16,7 @@ Uso
     python coppelia_varilla.py --largo 0.8             # varilla de otro largo (la red se entrenó con 0,6 m)
     python coppelia_varilla.py --sin-coppelia          # solo la física del notebook (para probar sin CoppeliaSim)
     python coppelia_varilla.py --interactivo           # en tiempo real: golpea la varilla y empuja el carro con el teclado
+    python coppelia_varilla.py --web                   # una mano en CoppeliaSim que mueves desde una página web
 
 Al terminar guarda varilla_coppelia.csv y varilla_coppelia.png: CoppeliaSim contra la física del notebook.
 
@@ -24,8 +25,12 @@ Modo interactivo (con la ventana de la terminal activa, mirando CoppeliaSim al l
     A / D   empujón al carro hacia la izquierda / derecha
     R       reiniciar con la varilla colgando
     espacio pausa          Q   salir
+
+Modo web (--web): aparece una mano en CoppeliaSim y se abre http://localhost:8000. Arrastra sobre la página y la mano
+va hacia ese punto: choca con el carro o la varilla y los empuja de verdad, mientras la red intenta recuperarse.
 """
-import argparse, csv, json, math, os, sys, time
+import argparse, csv, json, math, os, sys, threading, time, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 # ------------------------------------------------------------------ parámetros (los mismos del notebook)
@@ -37,6 +42,13 @@ W_VERT, W_GIRO, W_CENTRO, PEN_CHOQUE = 1.0, 0.01, 0.05, 2.0
 ALTURA_RIEL = 1.0       # altura del riel en la escena (m)
 GOLPE_VARILLA = 1.5     # modo interactivo: cambio de velocidad angular de cada golpe a la varilla (rad/s)
 EMPUJON_CARRO = 0.4     # modo interactivo: cambio de velocidad de cada empujón al carro (m/s)
+# modo web: la mano
+Y_MANO = 0.06           # la mano se mueve en el plano y = 0,06 m: alcanza al carro (|y| < 0,07) y a la varilla (y = 0,10)
+MANO_REPOSO = (-1.25, 1.45)   # dónde espera la mano (x, z), lejos del robot
+FUERZA_MANO = 100.0     # fuerza máxima de cada articulación de la mano (N)
+FUERZA_MOTOR_MANO = 60.0      # con la mano, el motor del carro tiene una fuerza realista para que se le pueda empujar (N)
+VEL_MANO = 2.5          # rapidez máxima de la mano (m/s)
+GANANCIA_MANO = 8.0     # la mano va hacia el punto pedido con velocidad = ganancia x distancia (1/s)
 SEPARACION = 0.10       # la varilla cuelga al costado del carro (m), para que no lo atraviese
 
 
@@ -69,6 +81,7 @@ class FisicaPropia:
 
     def __init__(self, L, th0):
         self.L, self.th, self.w, self.x, self.v = L, th0, 0.0, 0.0, 0.0
+        self.mano, self.objetivo = list(MANO_REPOSO), list(MANO_REPOSO)
 
     def estado(self):
         return self.th, self.w, self.x, self.v
@@ -81,8 +94,18 @@ class FisicaPropia:
 
     def reiniciar(self, th0):
         self.th, self.w, self.x, self.v = th0, 0.0, 0.0, 0.0
+        self.mano = list(MANO_REPOSO); self.objetivo = list(MANO_REPOSO)
+
+    # mano sin contacto: solo para probar la página web sin CoppeliaSim
+    def mover_mano(self, x, z):
+        self.objetivo = [x, z]
+
+    def pos_mano(self):
+        return tuple(self.mano)
 
     def paso(self, a):
+        for i in (0, 1):
+            self.mano[i] += float(np.clip(GANANCIA_MANO * (self.objetivo[i] - self.mano[i]), -VEL_MANO, VEL_MANO)) * DT
         alfa = 1.5 / self.L * (-G_ACC * math.cos(self.th) + a * math.sin(self.th)) - B_EJE * self.w
         self.v += a * DT; self.x += self.v * DT; self.w += alfa * DT; self.th += self.w * DT
 
@@ -100,7 +123,7 @@ class FisicaCoppelia:
     -90° es colgando y +90° es vertical.
     """
 
-    def __init__(self, L, th0, host='localhost', port=23000, motor=None, guardar_escena=None):
+    def __init__(self, L, th0, host='localhost', port=23000, motor=None, guardar_escena=None, mano=False):
         from coppeliasim_zmqremoteapi_client import RemoteAPIClient
         self.cliente = RemoteAPIClient(host=host, port=port)
         sim = self.sim = self.cliente.require('sim')
@@ -119,6 +142,7 @@ class FisicaCoppelia:
         sim.setFloatParam(sim.floatparam_simulation_time_step, DT)
         self.nombre = f"CoppeliaSim ({motor or 'motor por defecto'})"
         self._v, self._dv = 0.0, 0.0
+        self.con_mano, self.objetivo, self._mano = mano, list(MANO_REPOSO), tuple(MANO_REPOSO)
 
         def caja(tam, pos, color, estatica, densidad, alias):
             h = sim.createPrimitiveShape(sim.primitiveshape_cuboid, tam, 0)
@@ -156,11 +180,67 @@ class FisicaCoppelia:
         sim.setJointTargetForce(self.prism, 2000.0)                    # el motor del carro impone la aceleración
         sim.setJointInterval(self.prism, False, [-1.6, 3.2])          # topes al final del riel
         sim.setObjectInt32Param(self.giro, sim.jointintparam_dynctrlmode, sim.jointdynctrl_free)
+        if mano:
+            self._crear_mano(caja)
         if guardar_escena:
             sim.saveScene(os.path.abspath(guardar_escena))
 
         sim.setStepping(True)
         sim.startSimulation()
+
+    def _crear_mano(self, caja):
+        """Una mano (palma y dedos) que se mueve en el plano vertical del riel sobre dos articulaciones invisibles:
+        una horizontal y otra vertical, en control de velocidad y con fuerza limitada. Choca con el carro y la varilla."""
+        sim, z, y = self.sim, ALTURA_RIEL, Y_MANO
+        for h in (self.carro, self.varilla):                           # ahora el carro y la varilla sí chocan
+            sim.setObjectInt32Param(h, sim.shapeintparam_respondable, 1)
+        sim.setJointTargetForce(self.prism, FUERZA_MOTOR_MANO)
+        base = caja([0.01, 0.01, 0.01], [0, y, z], [0.1, 0.1, 0.1], True, 0, 'Mano_base')
+        jx = sim.createJoint(sim.joint_prismatic, sim.jointmode_dynamic, 0, [0.03, 0.01])
+        sim.setObjectPosition(jx, [0, y, z], sim.handle_world)
+        sim.setObjectOrientation(jx, [0, math.pi / 2, 0], sim.handle_world)       # desliza en X
+        eslabon = caja([0.04, 0.04, 0.04], [0, y, z], [0.1, 0.1, 0.1], False, 1500, 'Mano_eslabon')
+        jz = sim.createJoint(sim.joint_prismatic, sim.jointmode_dynamic, 0, [0.03, 0.01])
+        sim.setObjectPosition(jz, [0, y, z], sim.handle_world)
+        sim.setObjectOrientation(jz, [0, 0, 0], sim.handle_world)                  # desliza en Z
+        piel = [0.93, 0.76, 0.62]
+        partes = [caja([0.035, 0.11, 0.11], [0, y, z], piel, False, 400, 'Palma')]
+        for dy, largo in ((-0.04, 0.065), (-0.013, 0.075), (0.014, 0.07), (0.041, 0.055)):
+            partes.append(caja([0.03, 0.022, largo], [0, y + dy, z + 0.055 + largo / 2], piel, False, 400, 'Dedo'))
+        partes.append(caja([0.03, 0.05, 0.022], [0, y + 0.075, z - 0.005], piel, False, 400, 'Pulgar'))
+        self.mano = sim.groupShapes(partes, False)
+        sim.setObjectAlias(self.mano, 'Mano')
+        sim.setObjectInt32Param(self.mano, sim.shapeintparam_static, 0)
+        sim.setObjectInt32Param(self.mano, sim.shapeintparam_respondable, 1)
+        sim.computeMassAndInertia(self.mano, 400)
+        for h in (eslabon, base):
+            sim.setObjectInt32Param(h, sim.objintparam_visibility_layer, 0)          # piezas invisibles
+        sim.setObjectParent(jx, base, True); sim.setObjectParent(eslabon, jx, True)
+        sim.setObjectParent(jz, eslabon, True); sim.setObjectParent(self.mano, jz, True)
+        sim.setObjectParent(base, self.riel, True)
+        for j in (jx, jz):
+            sim.setObjectInt32Param(j, sim.jointintparam_dynctrlmode, sim.jointdynctrl_velocity)
+            sim.setJointTargetForce(j, FUERZA_MANO)
+        sim.setJointInterval(jx, False, [-1.8, 3.6])
+        sim.setJointInterval(jz, False, [-0.75, 1.55])
+        sim.setJointPosition(jx, MANO_REPOSO[0])                          # parte en reposo, lejos del robot
+        sim.setJointPosition(jz, MANO_REPOSO[1] - z)
+        self.jx, self.jz = jx, jz
+
+    def mover_mano(self, x, z):
+        self.objetivo = [x, z]
+
+    def pos_mano(self):
+        return self._mano
+
+    def _guiar_mano(self):
+        """La mano va hacia el punto pedido: velocidad = ganancia x distancia, con un tope."""
+        sim = self.sim
+        px, pz = sim.getJointPosition(self.jx), sim.getJointPosition(self.jz)
+        self._mano = (px, ALTURA_RIEL + pz)
+        vx = float(np.clip(GANANCIA_MANO * (self.objetivo[0] - px), -VEL_MANO, VEL_MANO))
+        vz = float(np.clip(GANANCIA_MANO * (self.objetivo[1] - ALTURA_RIEL - pz), -VEL_MANO, VEL_MANO))
+        sim.setJointTargetVelocity(self.jx, vx); sim.setJointTargetVelocity(self.jz, vz)
 
     def estado(self):
         sim = self.sim
@@ -193,11 +273,14 @@ class FisicaCoppelia:
         sim.setStepping(True)
         sim.startSimulation()
         self._dv = 0.0
+        self.objetivo, self._mano = list(MANO_REPOSO), tuple(MANO_REPOSO)
 
     def paso(self, a):
         # el motor lleva al carro a la velocidad del próximo paso (más el empujón, si lo hay)
         self.sim.setJointTargetVelocity(self.prism, self._v + a * DT + self._dv)
         self._dv = 0.0
+        if self.con_mano:
+            self._guiar_mano()
         self.sim.step()
 
     def cerrar(self):
@@ -308,6 +391,176 @@ def interactivo(fisica, red, th0, teclado=None, max_pasos=None):
         teclado.cerrar()
 
 
+PAGINA = r"""<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La mano: empuja el robot en CoppeliaSim</title>
+<style>
+  body { margin:0; background:#111418; color:#e6e6e6; font:14px system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:14px; }
+  h1 { font-size:18px; margin:0 0 4px; } p { color:#8a8f98; margin:0 0 10px; }
+  canvas { width:100%; aspect-ratio: 2.25; display:block; background:#0b0e11; border:1px solid #2a313a; border-radius:10px;
+           touch-action:none; cursor:grab; }
+  canvas:active { cursor:grabbing; }
+  .barra { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  button { background:#232a33; color:#e6e6e6; border:1px solid #2a313a; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#5DA9E9; }
+  .dato { color:#8a8f98; font-variant-numeric:tabular-nums; } .dato b { color:#e6e6e6; font-weight:600; }
+</style></head><body><main>
+<h1>Empuja el robot con la mano</h1>
+<p>Arrastra sobre el dibujo: la mano de CoppeliaSim va hacia ese punto y empuja el carro o la varilla. La red intenta recuperarse.</p>
+<canvas id="c" width="1800" height="800"></canvas>
+<div class="barra">
+  <button id="retirar">Retirar mano</button><button id="reiniciar">Reiniciar</button><button id="pausa">Pausa</button>
+  <span class="dato">t <b id="t">0,0</b> s</span><span class="dato">desvío <b id="dev">0</b>°</span>
+  <span class="dato">carro <b id="x">0,00</b> m</span><span class="dato">voltaje <b id="v">0,0</b> V</span>
+</div>
+</main><script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const X0 = -1.85, X1 = 1.85, Z0 = 0.2, Z1 = 1.85;
+const W = cv.width, H = cv.height, esc = Math.min(W / (X1 - X0), H / (Z1 - Z0));
+const px = x => W / 2 + x * esc, pz = z => H - (z - Z0) * esc - (H - (Z1 - Z0) * esc) / 2;
+const mundo = (ev) => { const r = cv.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
+  const off = (H - (Z1 - Z0) * esc) / 2; return [(sx - W / 2) / esc, Z0 + (H - off - sy) / esc]; };
+let E = null, arrastre = null, ultimoEnvio = 0;
+const enviar = (ruta, datos) => fetch(ruta, { method: 'POST', body: JSON.stringify(datos || {}) });
+function moverA(ev) { const [x, z] = mundo(ev); arrastre = [x, z];
+  const ahora = performance.now(); if (ahora - ultimoEnvio > 33) { ultimoEnvio = ahora; enviar('/mano', { x, z }); } }
+cv.addEventListener('pointerdown', ev => { cv.setPointerCapture(ev.pointerId); moverA(ev); });
+cv.addEventListener('pointermove', ev => { if (arrastre) moverA(ev); });
+const soltar = () => { if (arrastre) enviar('/mano', { x: arrastre[0], z: arrastre[1] }); arrastre = null; };
+cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+document.getElementById('retirar').onclick = () => enviar('/orden', { orden: 'retirar' });
+document.getElementById('reiniciar').onclick = () => enviar('/orden', { orden: 'reiniciar' });
+document.getElementById('pausa').onclick = () => enviar('/orden', { orden: 'pausa' });
+function dibujarMano(x, z, a) {
+  g.save(); g.translate(px(x), pz(z)); g.scale(esc, -esc); g.globalAlpha = a;
+  g.fillStyle = '#eec29e'; g.strokeStyle = '#b98a66'; g.lineWidth = 0.004;
+  const caja = (cx, cz, w, h) => { g.beginPath(); g.roundRect(cx - w / 2, cz - h / 2, w, h, 0.008); g.fill(); g.stroke(); };
+  caja(0, 0, 0.11, 0.11);
+  [[-0.04, 0.065], [-0.013, 0.075], [0.014, 0.07], [0.041, 0.055]].forEach(([dy, l]) => caja(dy, 0.055 + l / 2, 0.022, l));
+  caja(0.075, -0.005, 0.05, 0.022); g.restore();
+}
+function dibujar() {
+  g.clearRect(0, 0, W, H);
+  if (!E) { g.fillStyle = '#8a8f98'; g.font = '32px system-ui'; g.fillText('Conectando con la simulación...', 40, 60); return; }
+  g.strokeStyle = '#3a4048'; g.lineWidth = 10; g.beginPath(); g.moveTo(px(-E.xlim - 0.1), pz(E.altura - 0.06)); g.lineTo(px(E.xlim + 0.1), pz(E.altura - 0.06)); g.stroke();
+  g.fillStyle = '#E8615A'; [-E.xlim, E.xlim].forEach(x => g.fillRect(px(x) - 4, pz(E.altura) - 30, 8, 50));
+  const cx = px(E.x), cz = pz(E.altura);
+  g.fillStyle = '#5DA9E9'; g.fillRect(cx - 0.10 * esc, cz - 0.04 * esc, 0.20 * esc, 0.08 * esc);
+  g.strokeStyle = '#F2A541'; g.lineWidth = 0.022 * esc; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cz);
+  g.lineTo(px(E.x + E.L * Math.cos(E.th)), pz(E.altura + E.L * Math.sin(E.th))); g.stroke();
+  g.fillStyle = '#e6e6e6'; g.beginPath(); g.arc(cx, cz, 7, 0, 7); g.fill();
+  if (arrastre) dibujarMano(arrastre[0], arrastre[1], 0.25);
+  dibujarMano(E.mano[0], E.mano[1], 1);
+  if (E.pausa) { g.fillStyle = '#e6e6e6'; g.font = '40px system-ui'; g.fillText('Pausa', 40, 70); }
+  const f = (v, d) => v.toFixed(d).replace('.', ',');
+  document.getElementById('t').textContent = f(E.t, 1); document.getElementById('dev').textContent = f(E.desvio, 1);
+  document.getElementById('x').textContent = f(E.x, 2); document.getElementById('v').textContent = f(E.V, 1);
+}
+async function bucle() {
+  try { E = await (await fetch('/estado')).json(); } catch (e) { E = null; }
+  dibujar(); setTimeout(bucle, 40);
+}
+bucle();
+</script></body></html>"""
+
+
+class Servidor:
+    """Servidor web local: entrega la página, publica el estado del robot y recibe la posición de la mano."""
+
+    def __init__(self, puerto):
+        self.lock, self.estado, self.objetivo, self.ordenes = threading.Lock(), {}, None, []
+        yo = self
+
+        class Manejador(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _responder(self, cuerpo, tipo):
+                datos = cuerpo.encode('utf-8')
+                self.send_response(200); self.send_header('Content-Type', tipo)
+                self.send_header('Content-Length', str(len(datos))); self.send_header('Cache-Control', 'no-store')
+                self.end_headers(); self.wfile.write(datos)
+
+            def do_GET(self):
+                if self.path.startswith('/estado'):
+                    with yo.lock:
+                        self._responder(json.dumps(yo.estado), 'application/json')
+                else:
+                    self._responder(PAGINA, 'text/html; charset=utf-8')
+
+            def do_POST(self):
+                n = int(self.headers.get('Content-Length') or 0)
+                try:
+                    d = json.loads(self.rfile.read(n) or b'{}')
+                except ValueError:
+                    d = {}
+                with yo.lock:
+                    if self.path == '/mano' and 'x' in d and 'z' in d:
+                        yo.objetivo = (float(d['x']), float(d['z']))
+                    elif self.path == '/orden' and 'orden' in d:
+                        yo.ordenes.append(str(d['orden']))
+                self._responder('{}', 'application/json')
+
+        self.http = ThreadingHTTPServer(('0.0.0.0', puerto), Manejador)
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+
+    def tomar(self):
+        with self.lock:
+            obj, ords = self.objetivo, self.ordenes
+            self.objetivo, self.ordenes = None, []
+        return obj, ords
+
+    def publicar(self, est):
+        with self.lock:
+            self.estado = est
+
+    def cerrar(self):
+        self.http.shutdown()
+
+
+def modo_web(fisica, red, th0, puerto=8000, abrir=True, max_pasos=None):
+    """Tiempo real sin fin: la página mueve la mano y la red controla el carro."""
+    srv = Servidor(puerto)
+    url = f'http://localhost:{puerto}'
+    print(f'\nModo web: abre {url} (se abre solo) y arrastra sobre el dibujo para mover la mano.')
+    print('Ctrl+C en esta terminal para terminar.\n')
+    if abrir:
+        webbrowser.open(url)
+    k, pausa, inicio, V = 0, False, time.perf_counter(), 0.0
+    try:
+        while max_pasos is None or k < max_pasos:
+            obj, ordenes = srv.tomar()
+            if obj is not None:
+                fisica.mover_mano(*obj)
+            for o in ordenes:
+                if o == 'retirar':
+                    fisica.mover_mano(*MANO_REPOSO)
+                elif o == 'reiniciar':
+                    fisica.reiniciar(th0); k, inicio = 0, time.perf_counter()
+                elif o == 'pausa':
+                    pausa = not pausa; inicio = time.perf_counter() - k * DT
+            th, w, x, v = fisica.estado()
+            if not pausa:
+                a_ref = red.accion(th, w, x, v)
+                V, a = red.motor(a_ref, v)
+                fisica.paso(a)
+                k += 1
+                if abs(x) > red.X_LIM + 0.05:
+                    print('¡Choque con el final del riel! Reinicio.')
+                    fisica.reiniciar(th0); k, inicio = 0, time.perf_counter(); continue
+            if k % 2 == 0 or pausa:
+                srv.publicar(dict(t=k * DT, th=th, x=x, V=V, desvio=math.degrees(desvio(th)), mano=list(fisica.pos_mano()),
+                                  L=fisica.L, altura=ALTURA_RIEL, xlim=red.X_LIM, pausa=pausa))
+            espera = inicio + k * DT - time.perf_counter() if not pausa else 0.04
+            if espera > 0:
+                time.sleep(espera)
+    except KeyboardInterrupt:
+        print('\nFin.')
+    finally:
+        srv.cerrar()
+
+
 def resumen(nombre, G, H):
     dev = np.degrees([desvio(t) for t in H[:, 1]])
     arriba = np.flatnonzero(np.abs(dev) < 10)
@@ -349,12 +602,28 @@ def main():
     ap.add_argument('--empujon', type=float, nargs=2, metavar=('T', 'DW'), help='golpe a la varilla: tiempo (s) y Δω (rad/s)')
     ap.add_argument('--guardar-escena', help='guarda la escena armada como .ttt')
     ap.add_argument('--sin-coppelia', action='store_true', help='solo la física del notebook')
+    ap.add_argument('--web', action='store_true', help='una mano en CoppeliaSim que mueves desde una página web')
+    ap.add_argument('--puerto', type=int, default=8000, help='puerto de la página web')
     ap.add_argument('--interactivo', action='store_true', help='tiempo real con teclado: J/L golpe a la varilla, A/D empujón al carro, R reiniciar, Q salir')
     ap.add_argument('--salida', default='varilla_coppelia')
     a = ap.parse_args()
 
     red = Red(a.pesos)
     L, th0 = a.largo or red.L, math.radians(a.angulo)
+    if a.web:
+        if a.sin_coppelia:
+            print('Aviso: sin CoppeliaSim la mano no toca nada; sirve solo para probar la página.')
+            fis = FisicaPropia(L, th0)
+        else:
+            try:
+                fis = FisicaCoppelia(L, th0, a.host, a.port, a.motor, a.guardar_escena, mano=True)
+            except Exception as e:
+                sys.exit(f'No pude conectarme a CoppeliaSim en {a.host}:{a.port}. ¿Está abierto? ({e})')
+        try:
+            modo_web(fis, red, th0, a.puerto)
+        finally:
+            fis.cerrar()
+        return
     if a.interactivo:
         if a.sin_coppelia:
             sys.exit('El modo interactivo necesita CoppeliaSim para ver la varilla (quita --sin-coppelia).')
