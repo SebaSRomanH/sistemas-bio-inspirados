@@ -15,8 +15,15 @@ Uso
     python coppelia_varilla.py --empujon 6.5 3.0       # golpe a la varilla a los 6,5 s (+3 rad/s)
     python coppelia_varilla.py --largo 0.8             # varilla de otro largo (la red se entrenó con 0,6 m)
     python coppelia_varilla.py --sin-coppelia          # solo la física del notebook (para probar sin CoppeliaSim)
+    python coppelia_varilla.py --interactivo           # en tiempo real: golpea la varilla y empuja el carro con el teclado
 
 Al terminar guarda varilla_coppelia.csv y varilla_coppelia.png: CoppeliaSim contra la física del notebook.
+
+Modo interactivo (con la ventana de la terminal activa, mirando CoppeliaSim al lado):
+    J / L   golpe a la varilla hacia la izquierda / derecha
+    A / D   empujón al carro hacia la izquierda / derecha
+    R       reiniciar con la varilla colgando
+    espacio pausa          Q   salir
 """
 import argparse, csv, json, math, os, sys, time
 import numpy as np
@@ -28,6 +35,8 @@ DT = 0.01               # paso de control y de simulación (s)
 SIGMA = math.radians(12)
 W_VERT, W_GIRO, W_CENTRO, PEN_CHOQUE = 1.0, 0.01, 0.05, 2.0
 ALTURA_RIEL = 1.0       # altura del riel en la escena (m)
+GOLPE_VARILLA = 1.5     # modo interactivo: cambio de velocidad angular de cada golpe a la varilla (rad/s)
+EMPUJON_CARRO = 0.4     # modo interactivo: cambio de velocidad de cada empujón al carro (m/s)
 SEPARACION = 0.10       # la varilla cuelga al costado del carro (m), para que no lo atraviese
 
 
@@ -67,6 +76,12 @@ class FisicaPropia:
     def empujar(self, dw):
         self.w += dw
 
+    def empujar_carro(self, dv):
+        self.v += dv
+
+    def reiniciar(self, th0):
+        self.th, self.w, self.x, self.v = th0, 0.0, 0.0, 0.0
+
     def paso(self, a):
         alfa = 1.5 / self.L * (-G_ACC * math.cos(self.th) + a * math.sin(self.th)) - B_EJE * self.w
         self.v += a * DT; self.x += self.v * DT; self.w += alfa * DT; self.th += self.w * DT
@@ -103,6 +118,7 @@ class FisicaCoppelia:
             sim.setInt32Param(sim.intparam_dynamic_engine, motores[motor])
         sim.setFloatParam(sim.floatparam_simulation_time_step, DT)
         self.nombre = f"CoppeliaSim ({motor or 'motor por defecto'})"
+        self._v, self._dv = 0.0, 0.0
 
         def caja(tam, pos, color, estatica, densidad, alias):
             h = sim.createPrimitiveShape(sim.primitiveshape_cuboid, tam, 0)
@@ -155,6 +171,7 @@ class FisicaCoppelia:
         w = -ang[1]                         # el ángulo crece de +X hacia +Z, es decir, girando en torno a -Y
         x = sim.getObjectPosition(self.carro, sim.handle_world)[0]
         lin, _ = sim.getObjectVelocity(self.carro, sim.handle_world)
+        self._v = lin[0]
         return th, w, x, lin[0]
 
     def empujar(self, dw):
@@ -163,9 +180,24 @@ class FisicaCoppelia:
         torque_y = -(m * self.L ** 2 / 3) * dw / DT
         self.sim.addForceAndTorque(self.varilla, None, [0, torque_y, 0])
 
+    def empujar_carro(self, dv):
+        """Empujón al carro: en el próximo paso su velocidad salta en dv, y la red tiene que corregir."""
+        self._dv += dv
+
+    def reiniciar(self, th0):
+        """Detener y volver a partir: CoppeliaSim restaura la escena inicial (varilla colgando, carro al centro)."""
+        sim = self.sim
+        sim.stopSimulation()
+        while sim.getSimulationState() != sim.simulation_stopped:
+            time.sleep(0.02)
+        sim.setStepping(True)
+        sim.startSimulation()
+        self._dv = 0.0
+
     def paso(self, a):
-        _, _, _, v = self.estado()
-        self.sim.setJointTargetVelocity(self.prism, v + a * DT)   # el motor lleva al carro a la velocidad del próximo paso
+        # el motor lleva al carro a la velocidad del próximo paso (más el empujón, si lo hay)
+        self.sim.setJointTargetVelocity(self.prism, self._v + a * DT + self._dv)
+        self._dv = 0.0
         self.sim.step()
 
     def cerrar(self):
@@ -196,6 +228,84 @@ def correr(fisica, red, T, empujon=None):
             print(f'  choque con el final del riel a los {(k + 1) * DT:.2f} s')
             break
     return G, np.array(filas)
+
+
+class Teclado:
+    """Lee teclas sin bloquear (Windows, Mac y Linux)."""
+
+    def __init__(self):
+        self.win = os.name == 'nt'
+        if self.win:
+            import msvcrt
+            self.msvcrt = msvcrt
+        else:
+            import termios, tty
+            self.termios, self.fd = termios, sys.stdin.fileno()
+            self.viejo = termios.tcgetattr(self.fd)
+            tty.setcbreak(self.fd)
+
+    def leer(self):
+        teclas = []
+        if self.win:
+            while self.msvcrt.kbhit():
+                c = self.msvcrt.getwch()
+                if c in ('\x00', '\xe0'):          # teclas especiales (flechas): se descarta el segundo código
+                    self.msvcrt.getwch(); continue
+                teclas.append(c.lower())
+        else:
+            import select
+            while select.select([sys.stdin], [], [], 0)[0]:
+                teclas.append(sys.stdin.read(1).lower())
+        return teclas
+
+    def cerrar(self):
+        if not self.win:
+            self.termios.tcsetattr(self.fd, self.termios.TCSADRAIN, self.viejo)
+
+
+def interactivo(fisica, red, th0, teclado=None, max_pasos=None):
+    """Simulación en tiempo real y sin fin: golpes a la varilla y empujones al carro con el teclado."""
+    print('\nModo interactivo (deja activa esta ventana y mira CoppeliaSim):')
+    print('  J / L  golpe a la varilla   A / D  empujón al carro   R  reiniciar   espacio  pausa   Q  salir\n')
+    teclado = teclado or Teclado()
+    k, pausa, inicio = 0, False, time.perf_counter()
+    try:
+        while max_pasos is None or k < max_pasos:
+            for c in teclado.leer():
+                if c == 'q':
+                    print('\nFin.'); return
+                elif c == ' ':
+                    pausa = not pausa; print('\n' + ('pausa' if pausa else 'sigue'))
+                    inicio = time.perf_counter() - k * DT
+                elif c == 'j':
+                    fisica.empujar(+GOLPE_VARILLA); print('\n<- golpe a la varilla')
+                elif c == 'l':
+                    fisica.empujar(-GOLPE_VARILLA); print('\ngolpe a la varilla ->')
+                elif c == 'a':
+                    fisica.empujar_carro(-EMPUJON_CARRO); print('\n<- empujón al carro')
+                elif c == 'd':
+                    fisica.empujar_carro(+EMPUJON_CARRO); print('\nempujón al carro ->')
+                elif c == 'r':
+                    fisica.reiniciar(th0); print('\nreinicio')
+                    k, inicio = 0, time.perf_counter()
+            if pausa:
+                time.sleep(0.05); continue
+            th, w, x, v = fisica.estado()
+            a_ref = red.accion(th, w, x, v)
+            V, a = red.motor(a_ref, v)
+            fisica.paso(a)
+            k += 1
+            if abs(x) > red.X_LIM:
+                print('\n¡Choque con el final del riel! Reinicio.')
+                fisica.reiniciar(th0); k, inicio = 0, time.perf_counter(); continue
+            if k % 10 == 0:
+                print(f'\r  t {k * DT:6.1f} s | desvío de la vertical {math.degrees(desvio(th)):7.1f}° | '
+                      f'carro {x:+.2f} m | voltaje {V:+5.1f} V   ', end='', flush=True)
+            espera = inicio + k * DT - time.perf_counter()       # ir al ritmo del reloj real
+            if espera > 0:
+                time.sleep(espera)
+    finally:
+        teclado.cerrar()
 
 
 def resumen(nombre, G, H):
@@ -239,11 +349,24 @@ def main():
     ap.add_argument('--empujon', type=float, nargs=2, metavar=('T', 'DW'), help='golpe a la varilla: tiempo (s) y Δω (rad/s)')
     ap.add_argument('--guardar-escena', help='guarda la escena armada como .ttt')
     ap.add_argument('--sin-coppelia', action='store_true', help='solo la física del notebook')
+    ap.add_argument('--interactivo', action='store_true', help='tiempo real con teclado: J/L golpe a la varilla, A/D empujón al carro, R reiniciar, Q salir')
     ap.add_argument('--salida', default='varilla_coppelia')
     a = ap.parse_args()
 
     red = Red(a.pesos)
     L, th0 = a.largo or red.L, math.radians(a.angulo)
+    if a.interactivo:
+        if a.sin_coppelia:
+            sys.exit('El modo interactivo necesita CoppeliaSim para ver la varilla (quita --sin-coppelia).')
+        try:
+            fis = FisicaCoppelia(L, th0, a.host, a.port, a.motor, a.guardar_escena)
+        except Exception as e:
+            sys.exit(f'No pude conectarme a CoppeliaSim en {a.host}:{a.port}. ¿Está abierto? ({e})')
+        try:
+            interactivo(fis, red, th0)
+        finally:
+            fis.cerrar()
+        return
     print(f'Red de {len(red.P)} pesos | varilla de {L} m | parte en {a.angulo:.0f}° | {a.tiempo:.0f} s')
     resultados = [('física del notebook', *correr(FisicaPropia(L, th0), red, a.tiempo, a.empujon))]
     if not a.sin_coppelia:

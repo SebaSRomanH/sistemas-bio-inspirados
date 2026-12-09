@@ -43,7 +43,10 @@ pip install coppeliasim-zmqremoteapi-client numpy matplotlib
 python coppelia_varilla.py                    # motor de física por defecto
 python coppelia_varilla.py --motor mujoco --empujon 6.5 3.0
 python coppelia_varilla.py --sin-coppelia     # solo la física del notebook
+python coppelia_varilla.py --interactivo      # tiempo real: tú golpeas la varilla y empujas el carro
 ```
+
+**Modo interactivo.** Con `--interactivo` la simulación corre en tiempo real y sin fin, y la perturbas con el teclado (con la ventana de la terminal activa, mirando CoppeliaSim al lado): `J`/`L` golpean la varilla hacia la izquierda o la derecha, `A`/`D` empujan el carro, `R` reinicia con la varilla colgando, espacio pausa y `Q` sale. Un golpe suave la red lo corrige en el acto; con dos golpes seguidos la varilla cae y la red la vuelve a levantar desde abajo.
 
 Los pesos de la red entrenada están en [`pesos_varilla.json`](pesos_varilla.json). Con `--sin-coppelia` el script reproduce el resultado del notebook (G = 1,738).
 
