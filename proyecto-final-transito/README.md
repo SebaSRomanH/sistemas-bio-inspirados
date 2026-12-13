@@ -23,7 +23,8 @@ los cruces de una red urbana: tipo de control, ciclo, reparto del verde y desfas
 2. En la celda de configuración elegir el mapa:
    - `MAPA = 'dummy'`: grilla de 2×2 cruces. Corre el barrido completo en alrededor de un minuto; sirve para probar funciones, vistas y formatos.
    - `MAPA = 'minimanhattan'`: grilla de 6×6 del Taller 1.
-   - `MAPA = 'providencia'`: barrio real de Providencia (OpenStreetMap, 89 cruces), red de la carpeta `semaforos-providencia/`.
+   - `MAPA = 'providencia'`: barrio real de Providencia (OpenStreetMap, 89 cruces), red de la carpeta `semaforos-providencia/`,
+     con el flujo de la calle Valenzuela Castillo triplicado (supuesto de escenario).
 3. `CORRER_BARRIDO = 'auto'` corre el barrido en el mapa dummy y, en los otros dos, carga los resultados guardados en
    `resultados/`, y además comprueba que una corrida corta del notebook reproduce exactamente la guardada. Con `True` se
    recalcula todo; en Providencia son unas 2 horas con 2 núcleos.

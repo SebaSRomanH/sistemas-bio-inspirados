@@ -20,7 +20,8 @@ siguiendo la metodología del Taller~1: un parámetro a la vez (OFAT), con varia
 \subsection{Caso de estudio}
 El caso principal es un barrio real de Providencia (Santiago), entre las avenidas Manuel Montt, Pedro de Valdivia, Nueva Providencia y
 Pocuro, obtenido de OpenStreetMap \cite{osm}: 89 cruces y 228 tramos dirigidos. La demanda de la punta mañana está calibrada con conteos de
-2022; el modelo reproduce en promedio el 89\,\% del flujo medido en 6 cruces. De los 89 cruces, 48 tienen su control mapeado en
+2022; el modelo reproduce en promedio el 89\,\% del flujo medido en 6 cruces. A esa demanda se agregó un supuesto de escenario: la calle Valenzuela Castillo, que entra al barrio por el borde, recibe el triple
+de su demanda base (unos 190 autos/h en lugar de 64), lo que sube el costo del plan base de 464 a 500. De los 89 cruces, 48 tienen su control mapeado en
 OpenStreetMap y 41 tienen un control \emph{supuesto}, y los tiempos de los semáforos son calculados, no los programados por la
 autoridad. Por eso, el \emph{plan base} es un plan modelado, y las mejoras que se reportan son respecto de él. Como redes de
 control se usan además una grilla de $2\times2$ cruces (para pruebas rápidas) y la grilla de $6\times6$ del Taller~1
