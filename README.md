@@ -13,6 +13,7 @@ Notebooks y trabajos del curso Sistemas Bio-Inspirados (Magíster en IA, UAI).
 | [`semaforos-providencia/`](semaforos-providencia/) | Escalamiento de semaforos-ag a un barrio real de Providencia desde OpenStreetMap: el AG decide el tipo de cada cruce (semáforo, pare, ceda o rotonda) y sus tiempos, con demanda calibrada con conteos reales y peatones. Incluye simulador |
 | [`robot-varilla-ag/`](robot-varilla-ag/) | Algoritmo genético que entrena una red neuronal para levantar y equilibrar una varilla sobre un robot que solo acelera hacia adelante o hacia atrás (control por voltaje del motor). Incluye simulador e informe conceptual y teórico en PDF |
 | [`voz-genetico/`](voz-genetico/) | ¿Puede un algoritmo genético replicar tu voz? Se graban las vocales desde Colab y el AG ajusta un sintetizador fuente-filtro. Incluye informe conceptual y teórico en PDF |
+| [`proyecto-final-transito/`](proyecto-final-transito/) | Proyecto final (Modalidad 2, experimentación): AG frente a ABC para programar los semáforos de Providencia, con diseño OFAT de sus parámetros en tres mapas (dummy, Mini-Manhattan y Providencia). Incluye informe en PDF y simulador en tiempo real que compara el plan base con la mejor solución de cada algoritmo |
 
 Todos los notebooks están pensados para correr en Google Colab y solo usan NumPy y Matplotlib (el de semáforos usa además pandas).
 

@@ -1,0 +1,255 @@
+%==========================================================
+\section{Resultados}
+Todos los resultados de esta sección son de Providencia: 105 corridas, unas 98\,000 evaluaciones y 4,1 horas de cómputo (unas 2 horas con dos núcleos). El
+plan base cuesta $J=464{,}2$ en la demanda de entrenamiento. El mejor costo encontrado por cualquier corrida, $325{,}6$ (un AG de
+80 individuos), es el valor de referencia para la tasa de éxito: una corrida es exitosa si termina bajo $358{,}2$.
+
+\subsection{Barrido OFAT}
+Las Tablas~\ref{tab:ofat_ag} y~\ref{tab:ofat_abc} resumen cada configuración y las Figuras~\ref{fig:ofat_ag} y~\ref{fig:ofat_abc}
+muestran las corridas individuales. Las columnas de las tablas son:
+\begin{itemize}\setlength\itemsep{1pt}
+\item el mejor costo final (media $\pm$ desviación estándar de las 3 semillas);
+\item el mejor de los tres;
+\item el costo medio de la población al final;
+\item la tasa de éxito;
+\item las evaluaciones y el tiempo por corrida;
+\item el costo medio del mejor plan en los 20 escenarios de validación.
+\end{itemize}
+
+\begin{table}[H]
+\centering\footnotesize\setlength\tabcolsep{4.5pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Parámetro & Valor & Mejor $J$ & Mín. & Media pobl. & Éxito \% & Eval. & Seg. & Validación\\
+\midrule
+\tablaAG
+\bottomrule
+\end{tabular}
+\caption{AG en Providencia, 3 semillas por fila. En negrita, el valor de referencia (la misma fila se repite en cada parámetro).
+Las generaciones 10, 20 y 40 son cortes de las corridas de 80.}
+\label{tab:ofat_ag}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize\setlength\tabcolsep{4.5pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Parámetro & Valor & Mejor $J$ & Mín. & Media pobl. & Éxito \% & Eval. & Seg. & Validación\\
+\midrule
+\tablaABC
+\bottomrule
+\end{tabular}
+\caption{ABC en Providencia, 3 semillas por fila. Con $L=50$ y $L=\infty$ las corridas son idénticas: en 37 ciclos ninguna fuente
+alcanza 50 intentos fallidos, así que la exploradora nunca actúa.}
+\label{tab:ofat_abc}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_ofat_ag.png}
+\caption{AG: mejor costo final de cada corrida (puntos) para cada valor de cada parámetro. Rojo: referencia. Línea verde punteada:
+mejor costo conocido.}
+\label{fig:ofat_ag}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_ofat_abc.png}
+\caption{ABC: mejor costo final de cada corrida para cada valor de cada parámetro.}
+\label{fig:ofat_abc}
+\end{figure}
+
+La prueba de Kruskal-Wallis (Tabla~\ref{tab:kw}) solo detecta un efecto con $p<0{,}05$: el límite de abandono de ABC. Ninguna
+comparación de un valor contra la referencia es significativa después de la corrección de Holm, lo que es esperable, porque con
+3 observaciones por grupo la prueba de Mann-Whitney no puede dar un valor $p$ menor que 0,1. Por eso el análisis que sigue habla de
+\emph{tendencias}: diferencias grandes respecto de la dispersión entre semillas, que se repiten en la validación.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llrr}
+\toprule
+Algoritmo & Parámetro & $H$ & $p$\\
+\midrule
+\tablaKW
+\bottomrule
+\end{tabular}
+\caption{Prueba de Kruskal-Wallis por parámetro (todos sus valores, incluida la referencia).}
+\label{tab:kw}
+\end{table}
+
+\subsection{Convergencia, diversidad y costo computacional}
+La Figura~\ref{fig:conv} muestra la convergencia de las corridas largas y la Figura~\ref{fig:div}, la diversidad según el
+parámetro que más la controla en cada algoritmo. La Figura~\ref{fig:costo} pone todas las configuraciones en un mismo plano de
+calidad frente a evaluaciones. Cada evaluación cuesta en promedio 0,15\,s en un núcleo, de modo que el tiempo es proporcional a las
+evaluaciones: 740 evaluaciones toman unos 110\,s.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_convergencia.png}
+\caption{Corridas largas (80 generaciones y 74 ciclos). Izquierda: mejor costo (media y rango de 3 semillas). Derecha: diversidad
+de la población, medida como la desviación estándar media de los genes de tiempo.}
+\label{fig:conv}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_diversidad.png}
+\caption{Diversidad a lo largo de la corrida. Izquierda: AG según la probabilidad de mutación. Derecha: ABC según el límite de
+abandono (las curvas de $L=50$ y $L=\infty$ coinciden).}
+\label{fig:div}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.62\textwidth]{fig_calidad_costo.png}
+\caption{Mejor costo medio frente a evaluaciones para todas las configuraciones. Círculos rojos: referencias.}
+\label{fig:costo}
+\end{figure}
+
+\subsection{Mejores soluciones y validación}
+La mejor solución del AG (80 individuos, semilla 3) cuesta $325{,}6$ en entrenamiento; la de ABC (20 fuentes, semilla 2), $343{,}6$.
+La Figura~\ref{fig:val} y la Tabla~\ref{tab:val} comparan ambos planes con el plan base en 20 escenarios de demanda que ningún
+algoritmo vio, con desbloqueo nominal de 120\,s.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_validacion.png}
+\caption{Validación. (a) Costo de cada plan en los 20 escenarios. (b) Reducción del costo respecto del plan base en cada escenario,
+con su media e intervalo de confianza del 95\,\%.}
+\label{fig:val}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Indicador (media de 20 escenarios) & Plan base & Mejor AG & Mejor ABC\\
+\midrule
+Costo $J$ & 444,1 & \textbf{324,0} & 352,4\\
+Reducción vs.\ base (IC 95\,\%) & -- & \textbf{26,9\,\% (25,1--28,7)} & 20,4\,\% (18,2--22,6)\\
+Escenarios donde mejora al base & -- & 20 de 20 & 20 de 20\\
+Espera media por auto (s) & 279,6 & \textbf{218,7} & 238,1\\
+Cola media (autos) & 862 & \textbf{665} & 733\\
+Espera media por peatón (s) & \textbf{24,1} & 27,5 & 24,4\\
+Autos sin terminar al final & 428 & \textbf{163} & 196\\
+Ingresos por desbloqueo & 7\,846 & 9\,586 & \textbf{6\,582}\\
+Cruces con tipo de control cambiado & -- & 15 de 30 & 3 de 30\\
+\bottomrule
+\end{tabular}
+\caption{Validación de las mejores soluciones (unos 12\,260 autos por escenario). La diferencia AG $-$ ABC es de $-28{,}5$ en costo
+(prueba de Wilcoxon emparejada, $p=6\times10^{-6}$).}
+\label{tab:val}
+\end{table}
+
+%==========================================================
+\section{Análisis y discusión}
+
+\paragraph{¿Qué parámetros influyen más?} En el AG, los parámetros que más mueven el resultado son los que controlan la
+\emph{presión de selección} y la \emph{cantidad de cambio}. En cambio, la desviación de la mutación casi no importa.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{Torneo.} Con $k=8$ las tres semillas terminan en $347{,}8\pm0{,}8$, el mejor y más consistente resultado del
+barrido con 740 evaluaciones; con $k=2$, en $378{,}0$.
+\item \textbf{Probabilidad de mutación.} Con $p_m\ge0{,}3$ el AG empeora unas 40 unidades (405,6 y 402,5 frente a 366,2).
+\item \textbf{Cambio de tipo.} Tiene un punto óptimo pequeño. Con $p_t=0$ el AG no puede cambiar el tipo de los cruces que no
+empezaron cambiados y termina en 405,3; con $p_t=0{,}2$ los cambios de tipo destruyen los tiempos ya ajustados y termina en
+414,8; la referencia, $p_t=0{,}04$, queda en 366,2.
+\item \textbf{Desviación de la mutación.} Entre $\sigma=0{,}03$ y $0{,}24$ el resultado queda entre 361 y 368 (Kruskal-Wallis,
+$p=0{,}84$).
+\end{itemize}
+En ABC domina el \emph{límite de abandono}, el único efecto significativo ($p=0{,}044$). Cada reducción del límite empeora el
+resultado: $L=5$ termina en 456,8, apenas un 1,6\,\% mejor que el plan base. La tasa MR muestra una tendencia más suave: modificar
+pocos genes por vecino (MR $\le0{,}1$) es mejor que modificar muchos (MR $=0{,}6$: 446,6). La amplitud de $\phi$ no muestra un
+efecto claro.
+
+\paragraph{Presupuesto: profundidad frente a amplitud.} Con un número parecido de evaluaciones, el AG gana más con
+\emph{generaciones} que con \emph{población}:
+\begin{itemize}\setlength\itemsep{1pt}
+\item 10 individuos y 40 generaciones (330 evaluaciones) llegan a 382,9, mientras que 20 individuos y 20 generaciones
+(380 evaluaciones) llegan a 412,7;
+\item 20 individuos y 80 generaciones (1\,460 evaluaciones) igualan casi a 80 individuos y 40 generaciones (3\,200 evaluaciones):
+348,8 frente a 344,5.
+\end{itemize}
+En ABC ocurre algo distinto. Pasar de 10 a 20 fuentes (el doble de evaluaciones) mejora más que duplicar los ciclos (380,7 frente a
+411,0), pero 40 fuentes empeora a 406,2. La razón es que, con más fuentes, cada fuente recibe menos ciclos para mejorar. La
+Figura~\ref{fig:costo} resume el compromiso. Desde unas 750 evaluaciones, la ganancia por evaluación adicional cae rápido: duplicar
+el presupuesto del AG baja el costo 5\,\%, y cuadruplicarlo, 6\,\%.
+
+\paragraph{Exploración y explotación.} Los dos algoritmos se comportan de manera opuesta, y en este problema gana la explotación.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{AG.} Pierde diversidad en pocas generaciones (Figura~\ref{fig:div}): la desviación de los genes baja de 0,27 a
+alrededor de 0,07 en 5 generaciones con la mutación de referencia, y a 0,01 con $p_m=0{,}02$. Aun así, más mutación, que mantiene la
+diversidad en 0,10--0,12, empeora el resultado. Es decir, el AG no sufre de convergencia prematura con este presupuesto: concentrar
+la búsqueda cerca de los buenos planes, con torneo grande y mutación baja, es lo que funciona.
+\item \textbf{ABC.} Casi no converge. La diversidad se mantiene en 0,26--0,28 durante toda la corrida, y el costo medio de las
+fuentes (unas 1\,850) queda cuatro veces por encima del mejor. Las exploradoras empeoran el resultado: con $L$ pequeño, una fuente
+recién mejorada se abandona y se reemplaza por un plan al azar, que en este problema casi siempre es pésimo (el ``media pobl.'' sube
+a 2\,290 con $L=5$). Sin exploradoras ($L\ge50$) ABC no solo mejora, sino que además se vuelve muy consistente
+($411{,}3\pm3{,}8$).
+\end{itemize}
+
+\begin{intuicion}[: buscar con 750 intentos en 120 dimensiones]
+Con un presupuesto tan corto para un espacio tan grande, no alcanza para recorrer muchas regiones; lo que rinde es mejorar bien
+una región prometedora. El AG lo hace por construcción, porque la selección concentra a la población alrededor de los mejores
+planes. El ABC, en cambio, gasta muchas evaluaciones en fuentes mediocres y en exploradoras que reinician la búsqueda desde cero.
+\end{intuicion}
+
+\paragraph{Mejor configuración y la más consistente.} En calidad pura, la mejor solución es del AG con 80 individuos (325,6),
+pero esa configuración usa 3\,200 evaluaciones. Con el presupuesto de referencia, el AG con torneo $k=8$ es a la vez el mejor y el
+más consistente: las tres semillas quedan dentro de 2 unidades y las tres son exitosas. En ABC, la configuración más consistente es
+la que no tiene exploradoras ($L\ge50$), y la de mejor media, 20 fuentes, es también la más variable ($\pm45$).
+
+\paragraph{AG frente a ABC.} Con el mismo presupuesto de unas 750 evaluaciones, las tres corridas de referencia del AG ($366\pm32$)
+son mejores que las tres de ABC ($427\pm16$); la reducción respecto del plan base es del 21\,\% frente al 8\,\%. Esa ventaja se
+mantiene en todas las variantes probadas: la mejor configuración de ABC con 750 evaluaciones (sin exploradoras, 411,3) sigue
+siendo peor que la referencia del AG. En validación, el mejor plan del AG supera al de ABC en los 20 escenarios, por 28,5 unidades
+de costo en promedio. Las mejoras de entrenamiento se mantienen en escenarios nuevos: la columna de validación sigue de cerca a la
+de entrenamiento en todas las configuraciones, así que no hay señales de que los planes se ajusten en exceso a las dos semillas de
+demanda de entrenamiento.
+
+\paragraph{Qué cambian las soluciones y sus límites.} El mejor plan del AG cambia el tipo de 15 de los 30 cruces: reemplaza 8
+semáforos por ceda el paso y 6 por un disco pare, la mayoría sobre Nueva Providencia, y convierte un ceda el paso en rotonda. El de
+ABC cambia solo 3. Quitar semáforos reduce la espera de los autos en el modelo porque la calle principal deja de detenerse, pero el
+costo~\eqref{eq:J} no incluye la seguridad vial ni la dificultad real de cruzar una avenida sin semáforo, y la espera de los
+peatones sube un 14\,\% con el plan del AG. Además, el plan del AG usa más la regla de desbloqueo (un 22\,\% más de ingresos
+forzados que el plan base), mientras que el de ABC la usa menos. Por eso las soluciones se deben leer como evidencia de cuánto
+puede mejorar la programación \emph{dentro del modelo}, no como un plan listo para implementar. La comparación entre algoritmos y
+entre parámetros, que es el objetivo de este trabajo, no depende de esa limitación, porque todos optimizan la misma función.
+
+\input{mini}
+
+%==========================================================
+\section{Conclusiones y recomendación de parámetros}
+\begin{itemize}\setlength\itemsep{2pt}
+\item Los dos algoritmos mejoran el plan base de Providencia en escenarios de demanda nuevos: el mejor plan del AG reduce el costo
+en un 26,9\,\% (IC 95\,\%: 25,1--28,7) y el de ABC en un 20,4\,\% (18,2--22,6), y ambos mejoran en los 20 escenarios.
+\item Con el mismo presupuesto, el AG es claramente mejor que ABC en este problema: 21\,\% de mejora frente a 8\,\% con unas 750
+evaluaciones, y una ventaja que se mantiene en todas las variantes probadas.
+\item El factor común es el equilibrio entre exploración y explotación. Con un presupuesto corto en 120 dimensiones conviene explotar:
+torneos grandes y mutación baja en el AG; pocas o ninguna exploradora en ABC.
+\item Para el AG, el presupuesto rinde más en generaciones que en población.
+\item En Mini-Manhattan se repiten la ventaja del AG y el valor de las generaciones, pero no la sensibilidad a los parámetros: allí
+convienen pasos grandes. La recomendación de parámetros es propia de la red y de su plan base.
+\item Con 3 semillas por configuración, solo el efecto del límite de ABC es estadísticamente significativo; los demás son tendencias
+consistentes que convendría confirmar con más semillas.
+\item El costo no incluye seguridad vial, y la mejor solución reemplaza la mitad de los semáforos. Un trabajo futuro debería
+restringir el tipo de control en las avenidas o castigar los cruces de avenida sin semáforo.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+Algoritmo & Parámetro & Recomendación\\
+\midrule
+AG & Selección & Torneo $k=5$ a 8\\
+AG & Presupuesto & Población 10--20 y la mayor cantidad de generaciones posible\\
+AG & Mutación de tiempos & $p_m=0{,}02$ a $0{,}15$; $\sigma$ entre 0,06 y 0,24 (poco sensible)\\
+AG & Cambio de tipo & $p_t\approx0{,}04$ (ni 0 ni $\ge0{,}1$)\\
+AG & Cruce & $p_c=0{,}4$ a $0{,}8$ (sin cruce empeora)\\
+\midrule
+ABC & Límite de abandono & $L\ge50$ (en la práctica, sin exploradoras con este presupuesto)\\
+ABC & Fuentes & $SN=20$\\
+ABC & Tasa de modificación & MR $=0{,}05$ a $0{,}1$\\
+ABC & Amplitud & $\alpha=0{,}5$ a 2 (sin efecto claro)\\
+\bottomrule
+\end{tabular}
+\caption{Recomendación de parámetros para Providencia, con un presupuesto de cientos a pocos miles de evaluaciones.}
+\label{tab:recomendacion}
+\end{table}
+
+La recomendación general es usar el AG con torneo grande, mutación moderada a baja y el presupuesto puesto en generaciones. Si se
+usa ABC, conviene desactivar en la práctica las exploradoras.

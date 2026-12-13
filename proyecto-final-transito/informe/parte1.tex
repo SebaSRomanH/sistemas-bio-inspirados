@@ -1,0 +1,175 @@
+%==========================================================
+\section{Introducción y formulación del problema}
+La congestión en hora punta depende en buena parte de cómo se controla cada cruce: qué cruces tienen semáforo, cuáles
+funcionan con un disco pare o un ceda el paso, cuánto dura cada ciclo, cómo se reparte el verde entre las calles y cómo se coordinan
+semáforos vecinos. Programar esas decisiones en una red real es difícil por cuatro razones:
+\begin{itemize}\setlength\itemsep{1pt}
+\item el efecto de un cambio solo se observa simulando la red completa, porque las colas de un cruce bloquean a los vecinos;
+\item el problema mezcla variables discretas (tipo de control) y continuas (tiempos);
+\item el espacio de búsqueda es enorme;
+\item la función objetivo es ruidosa: depende de la demanda aleatoria de cada día.
+\end{itemize}
+Por estas razones, los algoritmos evolutivos y de enjambre se han usado ampliamente para programar semáforos
+\cite{sanchez,teklu,garcia}: solo necesitan poder evaluar un plan, sin gradientes ni un modelo analítico.
+
+Este trabajo estudia experimentalmente dos metaheurísticas poblacionales sobre ese problema: un \emph{algoritmo genético} (AG)
+\cite{holland,goldberg} y una \emph{colonia artificial de abejas} (ABC) \cite{karaboga,akay}. El objetivo no es demostrar que
+superan a otros métodos, sino entender cómo influyen sus parámetros en la calidad, la consistencia y el costo de las soluciones,
+siguiendo la metodología del Taller~1: un parámetro a la vez (OFAT), con varias semillas.
+
+\subsection{Caso de estudio}
+El caso principal es un barrio real de Providencia (Santiago), entre las avenidas Manuel Montt, Pedro de Valdivia, Nueva Providencia y
+Pocuro, obtenido de OpenStreetMap \cite{osm}: 89 cruces y 228 tramos dirigidos. La demanda de la punta mañana está calibrada con conteos de
+2022; el modelo reproduce en promedio el 89\,\% del flujo medido en 6 cruces. De los 89 cruces, 48 tienen su control mapeado en
+OpenStreetMap y 41 tienen un control \emph{supuesto}, y los tiempos de los semáforos son calculados, no los programados por la
+autoridad. Por eso, el \emph{plan base} es un plan modelado, y las mejoras que se reportan son respecto de él. Como redes de
+control se usan además una grilla de $2\times2$ cruces (para pruebas rápidas) y la grilla de $6\times6$ del Taller~1
+(Mini-Manhattan), con el mismo motor de simulación.
+
+\begin{intuicion}[: una orquesta sin director]
+Cada semáforo es un músico que toca su parte. Aunque cada uno toque bien, si no están coordinados la red ``desafina'': un verde
+largo en un cruce solo sirve si el siguiente no está en rojo. Optimizar la red es buscar la partitura completa, y por eso no basta
+con ajustar cada cruce por separado.
+\end{intuicion}
+
+\subsection{Formulación}
+\paragraph{Variables de decisión.} Para cada uno de los $n=30$ cruces importantes de Providencia (los semáforos y la rotonda
+actuales, y los cruces donde cabe una rotonda) se decide:
+\begin{itemize}\setlength\itemsep{1pt}
+\item el tipo de control: semáforo, ceda el paso, pare o rotonda, esta última solo donde hay espacio;
+\item el ciclo $C_j\in[60,120]$\,s;
+\item la fracción del verde para el eje principal, $f_j\in[0{,}25;\,0{,}75]$;
+\item el desfase $d_j\in[0,C_j)$, que coordina semáforos vecinos.
+\end{itemize}
+Los otros 59 cruces conservan su control.
+
+\paragraph{Representación.} Cada cruce aporta cuatro genes reales en $[0,1]$, de modo que una solución es $\vec g\in[0,1]^{4n}$
+(120 genes). El tipo es el gen $g_{4j}$ discretizado en tantos intervalos como tipos permitidos. Los tiempos se escalan linealmente
+a sus rangos y se redondean a segundos enteros. Las restricciones de rango quedan satisfechas por construcción.
+
+\paragraph{Función de aptitud.} Un simulador mesoscópico de colas, segundo a segundo, reproduce una hora punta con 10 minutos de
+calentamiento y 15 de vaciado. Cada auto sigue su ruta, avanza a velocidad libre y hace cola al final de cada tramo; en cada cruce
+sale según el control, la capacidad del tramo siguiente y los peatones. El costo de un plan es
+\begin{equation}
+  J(\vec g) = \frac{1}{4}\sum_{s\in\{1,2\}}\ \sum_{a\in\{60,240\}}\Big(0{,}85\,\bar w^{\,\text{auto}}_{s,a} + 0{,}15\,\bar q_{s,a} + 0{,}5\,\bar w^{\,\text{peatón}}_{s,a}\Big),
+  \label{eq:J}
+\end{equation}
+donde $\bar w^{\,\text{auto}}$ es la espera media por auto (con castigo para los que no terminan), $\bar q$ la cola media y
+$\bar w^{\,\text{peatón}}$ la espera media por peatón, todo en segundos. El promedio recorre dos semillas de demanda $s$ y dos valores
+de la regla de \emph{desbloqueo} $a$: un auto detenido más de $a$ segundos frente a un tramo lleno entra igual. Esa regla evita
+que la red se trabe por completo, pero es un supuesto; promediar con un desbloqueo rápido y uno lento impide que el algoritmo
+aproveche un valor particular. Se minimiza $J$.
+
+\begin{intuicion}[: un examen con varias versiones]
+Evaluar cada plan con dos días de demanda distintos y dos reglas de desbloqueo es como tomar un examen en varias versiones: un plan
+que solo funciona con una combinación particular de supuestos saca mala nota en promedio.
+\end{intuicion}
+
+%==========================================================
+\section{Algoritmos implementados}
+Ambos algoritmos operan sobre el mismo genoma, con la misma aptitud y la misma población inicial. La mitad de esa población son
+variaciones gaussianas ($\sigma=0{,}15$) de los tiempos del plan base, que conservan sus tipos, y la otra mitad son genomas al azar.
+Una memoria de planes evita simular dos veces el mismo plan: dos genomas comparten evaluación solo si producen exactamente el mismo
+plan. Todas las evaluaciones que se reportan son planes distintos. La Tabla~\ref{tab:algoritmos} resume los componentes.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{2.3cm}p{6.4cm}p{6.4cm}}
+\toprule
+Componente & Algoritmo genético (AG) & Colonia artificial de abejas (ABC)\\
+\midrule
+Individuo & Genoma $\vec g\in[0,1]^{4n}$ & Fuente de alimento: el mismo genoma\\
+Inicialización & $N$ individuos: mitad variaciones del plan base, mitad al azar & $SN$ fuentes con la misma regla\\
+Selección & Torneo de tamaño $k$ & Observadoras por ruleta, $p_i\propto J_{\max}-J_i+0{,}1(J_{\max}-J_{\min})$\\
+Variación & Cruce uniforme por cruce (los 4 genes de un cruce viajan juntos) con prob.\ $p_c$; mutación gaussiana de cada gen de tiempo con prob.\ $p_m$ y desviación $\sigma$; cambio de tipo con prob.\ $p_t$ & $v_{ij}=x_{ij}+\phi_{ij}(x_{ij}-x_{kj})$, $\phi_{ij}\sim U(-\alpha,\alpha)$, en cada gen con prob.\ MR (al menos uno)\\
+Reemplazo & Generacional con elitismo de 2 & Voraz; la fuente con más fracasos se abandona si supera el límite $L$ (exploradora)\\
+Terminación & $G$ generaciones & $C$ ciclos\\
+Evaluaciones por iteración & $\approx N-2$ & $\approx 2\,SN$\\
+\bottomrule
+\end{tabular}
+\caption{Componentes de los dos algoritmos.}
+\label{tab:algoritmos}
+\end{table}
+
+\paragraph{Algoritmo genético.} Cada generación conserva a los dos mejores individuos y completa la población con hijos. Cada
+pareja de padres se elige por torneo; con probabilidad $p_c$ se aplica cruce uniforme a nivel de cruce. Después, cada gen de tiempo
+se perturba con probabilidad $p_m$ sumándole $\mathcal N(0,\sigma^2)$, y el gen de tipo se reemplaza por un valor al azar con
+probabilidad $p_t$. Los genes se recortan a $[0,1]$.
+
+\paragraph{Colonia artificial de abejas.} Se usa la variante de Akay y Karaboga \cite{akay}, que modifica varios genes a la vez
+con una tasa MR, más adecuada en dimensión alta que la original, que cambia un solo gen. En cada ciclo, cada abeja obrera explora
+un vecino de su fuente; luego las observadoras eligen fuentes por ruleta y exploran vecinos de ellas; si un vecino mejora la
+fuente, la reemplaza. La exploradora abandona la fuente con más intentos fallidos si supera el límite $L$ y la reemplaza por una
+al azar. La probabilidad de Karaboga, $1/(1+J_i)$, es casi uniforme cuando los costos son grandes y parecidos (aquí rondan 400);
+por eso se usa una ruleta lineal sobre el costo relativo, que conserva la idea de favorecer las mejores fuentes.
+
+\begin{intuicion}[: dos formas de buscar]
+El AG se parece a la cría selectiva: combina partes de buenos planes y agrega pequeñas mutaciones. La colonia de abejas se parece
+a un grupo de exploradores, donde cada uno mejora su propio plan mirando las diferencias con el de otro, y los planes que no mejoran
+se abandonan. El AG recombina soluciones; ABC las mueve una a una.
+\end{intuicion}
+
+\paragraph{Implementación.} El simulador original en Python tarda alrededor de 1\,s por simulación, y cada evaluación requiere 4.
+El ciclo segundo a segundo se reescribió en C y se llama desde Python. Su resultado es \emph{idéntico} al de la versión en Python
+(diferencia cero en todas las métricas en 45 casos de prueba con distintos planes, semillas y reglas de desbloqueo), y es unas 22
+veces más rápido: una evaluación de Providencia cuesta unos 0,17\,s. El notebook verifica esta paridad cada vez que se ejecuta.
+
+%==========================================================
+\section{Metodología y diseño experimental}
+Siguiendo el Taller~1, desde una configuración de referencia se cambia \emph{un parámetro a la vez}, y cada configuración se repite
+con 3 semillas independientes del algoritmo (Tabla~\ref{tab:diseno}). La demanda de entrenamiento es la misma para todas las corridas.
+Las dos referencias tienen presupuestos parecidos: alrededor de 750 evaluaciones (20 individuos y 40 generaciones en el AG; 10 fuentes
+y 37 ciclos en ABC). El número de semillas y de valores se eligió para que el barrido completo (105 corridas en Providencia) cupiera
+en unas 2 horas con dos núcleos.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llcl}
+\toprule
+Algoritmo & Parámetro & Referencia & Valores probados\\
+\midrule
+AG & Tamaño de población $N$ & 20 & 10, 40, 80\\
+AG & Generaciones $G$ & 40 & 10, 20, 80\\
+AG & Prob.\ de mutación de tiempos $p_m$ & 0,15 & 0,02; 0,05; 0,3; 0,5\\
+AG & Desviación de la mutación $\sigma$ & 0,12 & 0,03; 0,06; 0,24; 0,5\\
+AG & Prob.\ de cambio de tipo $p_t$ & 0,04 & 0; 0,1; 0,2\\
+AG & Prob.\ de cruce $p_c$ & 0,8 & 0; 0,4; 1\\
+AG & Tamaño del torneo $k$ & 3 & 2, 5, 8\\
+\midrule
+ABC & Fuentes de alimento $SN$ & 10 & 5, 20, 40\\
+ABC & Ciclos $C$ & 37 & 9, 18, 74\\
+ABC & Límite de abandono $L$ & 20 & 5, 10, 50, $\infty$ (sin exploradoras)\\
+ABC & Tasa de modificación MR & 0,1 & 0,02; 0,05; 0,3; 0,6\\
+ABC & Amplitud de $\phi$, $\alpha$ & 1 & 0,5; 2\\
+\bottomrule
+\end{tabular}
+\caption{Diseño OFAT: 21 configuraciones del AG y 14 de ABC, con 3 semillas cada una.}
+\label{tab:diseno}
+\end{table}
+
+\paragraph{Generaciones y ciclos sin corridas adicionales.} Con la misma semilla, una corrida de 80 generaciones pasa por los mismos
+estados que una de 40 hasta la generación 40, porque la terminación no cambia ninguna decisión aleatoria anterior. Por eso las
+corridas largas (80 generaciones, 74 ciclos) se leen en sus puntos intermedios. La referencia es la corrida larga leída en la
+generación 40 (ciclo 37). El notebook comprueba que una corrida corta repite exactamente el comienzo de la larga.
+
+\paragraph{Métricas.} Para cada corrida se registran:
+\begin{itemize}\setlength\itemsep{1pt}
+\item el mejor costo final;
+\item el costo medio de la población al final;
+\item el número de evaluaciones y el tiempo;
+\item la diversidad: la desviación estándar media de los genes de tiempo en la población;
+\item el costo del mejor plan en 20 escenarios de demanda nuevos (validación), con desbloqueo nominal de 120\,s.
+\end{itemize}
+Como el óptimo global es desconocido, se usa como \emph{valor de referencia} el mejor costo encontrado por cualquier corrida de
+cualquier algoritmo, sin presentarlo como un óptimo demostrado. Una corrida es \emph{exitosa} si termina a menos de un 10\,\% de ese
+valor; con un umbral más estricto casi ninguna corrida califica y la métrica deja de distinguir configuraciones.
+
+\paragraph{Análisis estadístico.}
+\begin{itemize}\setlength\itemsep{1pt}
+\item Por parámetro, la prueba de Kruskal-Wallis contrasta si algún valor cambia la distribución del mejor costo.
+\item Cada valor se compara con la referencia mediante la prueba de Mann-Whitney, con corrección de Holm por comparaciones múltiples.
+\item Las mejores soluciones se comparan con el plan base en validación con diferencias emparejadas por escenario, con intervalos de
+confianza del 95\,\% (t de Student) y la prueba de Wilcoxon.
+\end{itemize}
+Con 3 semillas por configuración, estas pruebas solo detectan efectos muy grandes (la prueba de Mann-Whitney no puede bajar de $p=0{,}1$ con $3+3$ observaciones); por eso el análisis se apoya también en las
+tendencias de las medias y de las curvas.

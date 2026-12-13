@@ -1,0 +1,256 @@
+{
+ "costo_base": 464.1521308487403,
+ "ref_conocido": 325.63869731942816,
+ "mejores": {
+  "AG": {
+   "parametro": "pop",
+   "valor": 80,
+   "semilla": 3,
+   "costo": 325.63869731942816,
+   "evaluaciones": 3199,
+   "cambios": [
+    [
+     "semaforo",
+     "pare",
+     "C00",
+     [
+      "Avenida Nueva Providencia",
+      "Guardia Vieja"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C04",
+     [
+      "Avenida Nueva Providencia",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C05",
+     [
+      "Avenida Nueva Providencia",
+      "Carlos Ant\u00fanez",
+      "La Concepci\u00f3n"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C06",
+     [
+      "(sin nombre)",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "ceda",
+     "rotonda",
+     "C08",
+     [
+      "(sin nombre)",
+      "Carlos Ant\u00fanez",
+      "Doctor Luis Middleton",
+      "Fidel Ote\u00edza"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C09",
+     [
+      "Alfredo Barros Err\u00e1zuriz",
+      "Avenida Pedro de Valdivia",
+      "Juana de Arco"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C12",
+     [
+      "Alcalde Rafael Vives",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C17",
+     [
+      "Avenida Antonio Varas",
+      "Doctor Luis Middleton"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C19",
+     [
+      "Avenida Pedro de Valdivia",
+      "Carlos Ant\u00fanez"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C20",
+     [
+      "Avenida Nueva Providencia",
+      "General del Canto"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C22",
+     [
+      "Carlos Ant\u00fanez",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C34",
+     [
+      "Avenida Manuel Montt",
+      "Granaderos"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C66",
+     [
+      "Avenida Antonio Varas",
+      "Valenzuela Castillo"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C69",
+     [
+      "Avenida Manuel Montt",
+      "Valenzuela Castillo"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C87",
+     [
+      "Avenida Pedro de Valdivia"
+     ]
+    ]
+   ]
+  },
+  "ABC": {
+   "parametro": "fuentes",
+   "valor": 20,
+   "semilla": 2,
+   "costo": 343.6095939355682,
+   "evaluaciones": 1504,
+   "cambios": [
+    [
+     "semaforo",
+     "ceda",
+     "C12",
+     [
+      "Alcalde Rafael Vives",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C22",
+     [
+      "Carlos Ant\u00fanez",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C34",
+     [
+      "Avenida Manuel Montt",
+      "Granaderos"
+     ]
+    ]
+   ]
+  }
+ },
+ "validacion": {
+  "Plan base": {
+   "media": 444.08523586022045
+  },
+  "Mejor AG": {
+   "media": 323.9720571112536,
+   "mejora": 26.887367557425108,
+   "ic": [
+    25.050797957211213,
+    28.723937157639003
+   ],
+   "gana": 20
+  },
+  "Mejor ABC": {
+   "media": 352.434934406101,
+   "mejora": 20.392805760454184,
+   "ic": [
+    18.229199180613865,
+    22.556412340294504
+   ],
+   "gana": 20
+  }
+ },
+ "val_full": {
+  "Plan base": {
+   "costo": 444.08523586022045,
+   "espera_terminados": 279.57392493258635,
+   "cola_media": 862.2259861111112,
+   "espera_peaton": 24.079510584588142,
+   "no_terminados": 428.1,
+   "forzados": 7845.75,
+   "ingresados": 12260.45
+  },
+  "Mejor AG": {
+   "costo": 323.9720571112536,
+   "espera_terminados": 218.70761978377118,
+   "cola_media": 664.6119166666665,
+   "espera_peaton": 27.461611206773153,
+   "no_terminados": 162.85,
+   "forzados": 9586.1,
+   "ingresados": 12260.45
+  },
+  "Mejor ABC": {
+   "costo": 352.434934406101,
+   "espera_terminados": 238.1231952749842,
+   "cola_media": 732.4901527777778,
+   "espera_peaton": 24.378913912393802,
+   "no_terminados": 195.9,
+   "forzados": 6582.15,
+   "ingresados": 12260.45
+  }
+ },
+ "ag_menos_abc": {
+  "media": -28.462877294847317,
+  "p": 5.7220458984375e-06
+ },
+ "referencias": {
+  "ag": [
+   366.22268683588464,
+   31.743766691261545
+  ],
+  "abc": [
+   426.99642656313364,
+   15.913173092826222
+  ],
+  "p": 0.1
+ }
+}
