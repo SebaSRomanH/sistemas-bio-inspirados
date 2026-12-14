@@ -1,0 +1,254 @@
+{
+ "costo_base": 448.98094466420434,
+ "ref_conocido": 295.47275201476,
+ "mejores": {
+  "AG": {
+   "parametro": "torneo",
+   "valor": 8,
+   "semilla": 2,
+   "costo": 295.47275201476,
+   "evaluaciones": 740,
+   "cambios": [
+    [
+     "semaforo",
+     "ceda",
+     "C04",
+     [
+      "Avenida Nueva Providencia",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C05",
+     [
+      "Avenida Nueva Providencia",
+      "Carlos Ant\u00fanez",
+      "La Concepci\u00f3n"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C06",
+     [
+      "(sin nombre)",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C09",
+     [
+      "Alfredo Barros Err\u00e1zuriz",
+      "Avenida Pedro de Valdivia",
+      "Juana de Arco"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C12",
+     [
+      "Alcalde Rafael Vives",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C17",
+     [
+      "Avenida Antonio Varas",
+      "Doctor Luis Middleton"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C22",
+     [
+      "Carlos Ant\u00fanez",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C34",
+     [
+      "Avenida Manuel Montt",
+      "Granaderos"
+     ]
+    ],
+    [
+     "rotonda",
+     "pare",
+     "C42",
+     [
+      "Doctor Manuel Barros Borgo\u00f1o"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C51",
+     [
+      "Avenida Pedro de Valdivia",
+      "Mar del Plata"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C69",
+     [
+      "Avenida Manuel Montt",
+      "Valenzuela Castillo"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C87",
+     [
+      "Avenida Pedro de Valdivia"
+     ]
+    ]
+   ]
+  },
+  "ABC": {
+   "parametro": "ciclos",
+   "valor": 74,
+   "semilla": 3,
+   "costo": 331.82150989688597,
+   "evaluaciones": 1482,
+   "cambios": [
+    [
+     "semaforo",
+     "ceda",
+     "C04",
+     [
+      "Avenida Nueva Providencia",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C06",
+     [
+      "(sin nombre)",
+      "Avenida Nueva Providencia"
+     ]
+    ],
+    [
+     "ceda",
+     "semaforo",
+     "C08",
+     [
+      "(sin nombre)",
+      "Carlos Ant\u00fanez",
+      "Doctor Luis Middleton",
+      "Fidel Ote\u00edza"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C34",
+     [
+      "Avenida Manuel Montt",
+      "Granaderos"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C69",
+     [
+      "Avenida Manuel Montt",
+      "Valenzuela Castillo"
+     ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C87",
+     [
+      "Avenida Pedro de Valdivia"
+     ]
+    ]
+   ]
+  }
+ },
+ "validacion": {
+  "Plan base": {
+   "media": 365.9846087537042
+  },
+  "Mejor AG": {
+   "media": 287.0268381571218,
+   "mejora": 21.52472071926557,
+   "ic": [
+    19.274223172863202,
+    23.775218265667938
+   ],
+   "gana": 20
+  },
+  "Mejor ABC": {
+   "media": 328.10828079971355,
+   "mejora": 10.177312375876298,
+   "ic": [
+    7.462628763028734,
+    12.891995988723862
+   ],
+   "gana": 20
+  }
+ },
+ "val_full": {
+  "Plan base": {
+   "costo": 365.9846087537042,
+   "espera_terminados": 240.6159857752421,
+   "cola_media": 793.8155555555555,
+   "espera_peaton": 24.164827796539402,
+   "no_terminados": 234.2,
+   "forzados": 7432.9,
+   "ingresados": 13147.7
+  },
+  "Mejor AG": {
+   "costo": 287.0268381571218,
+   "espera_terminados": 199.4272540582921,
+   "cola_media": 654.9709861111111,
+   "espera_peaton": 27.25776341937304,
+   "no_terminados": 46.95,
+   "forzados": 7712.7,
+   "ingresados": 13147.7
+  },
+  "Mejor ABC": {
+   "costo": 328.10828079971355,
+   "espera_terminados": 223.12937984025794,
+   "cola_media": 747.3145000000001,
+   "espera_peaton": 25.783466443261034,
+   "no_terminados": 104.65,
+   "forzados": 4629.55,
+   "ingresados": 13147.7
+  }
+ },
+ "ag_menos_abc": {
+  "media": -41.08144264259177,
+  "p": 1.9073486328125e-06
+ },
+ "referencias": {
+  "ag": [
+   338.8870844502863,
+   17.88855545309567
+  ],
+  "abc": [
+   370.4869513362462,
+   33.88482638235325
+  ],
+  "p": 0.2
+ }
+}

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semáforos: plan base, mejor AG y mejor ABC en tiempo real</title>
+<style>
+  :root { --bg:#111418; --panel:#181d23; --borde:#2a313a; --texto:#e6e6e6; --tenue:#8a8f98;
+          --azul:#5DA9E9; --naranjo:#F2A541; --verde:#5BD17A; --rojo:#E8615A; --amarillo:#F5D547; --cian:#2fd6d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { padding:14px 16px 2px; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  header p { margin:0; color:var(--tenue); font-size:13px; max-width:1100px; }
+  header a { color:var(--azul); }
+  .barra { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:10px 16px; position:sticky; top:0; z-index:5;
+           background:rgba(17,20,24,.94); border-bottom:1px solid var(--borde); }
+  button, select { background:#232a33; color:var(--texto); border:1px solid var(--borde); border-radius:7px; padding:7px 11px; font:inherit; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--azul); }
+  button.prim { background:#1f3a55; border-color:var(--azul); min-width:92px; }
+  #reloj { font-variant-numeric:tabular-nums; font-size:20px; font-weight:600; min-width:70px; }
+  #fase { color:var(--tenue); font-size:12px; min-width:120px; }
+  #tiempo { flex:1; min-width:180px; accent-color:var(--azul); }
+  label.chk { color:var(--tenue); font-size:13px; display:flex; gap:5px; align-items:center; cursor:pointer; }
+  .mapas { display:grid; grid-template-columns:repeat(var(--n, 3), 1fr); gap:12px; padding:12px 16px 0; }
+  @media (max-width: 1100px) { .mapas { grid-template-columns:1fr 1fr; } }
+  @media (max-width: 700px) { .mapas { grid-template-columns:1fr; } }
+  .detalle { color:var(--tenue); font-size:12px; margin:0 0 6px; min-height:1.4em; }
+  .panel { background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:10px; }
+  .panel h2 { font-size:15px; margin:0 0 6px; display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .panel h2 small { color:var(--tenue); font-weight:400; font-size:12px; }
+  .mapa { width:100%; aspect-ratio: 0.86; display:block; border-radius:6px; background:#0d1013; touch-action:none; cursor:grab; }
+  .mapa:active { cursor:grabbing; }
+  .leyenda { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--tenue); padding:8px 16px 0; }
+  .leyenda i { display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:-1px; margin-right:5px; }
+  .leyenda i.cuad { border-radius:2px; }
+  .leyenda i.tri { width:0; height:0; border-radius:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid var(--amarillo); }
+  .leyenda i.anillo { background:none; border:2px solid; }
+  .abajo { display:grid; grid-template-columns:minmax(280px, 0.8fr) 2fr; gap:12px; padding:12px 16px 24px; }
+  @media (max-width: 900px) { .abajo { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:13px; }
+  th, td { padding:5px 6px; border-bottom:1px solid var(--borde); text-align:right; }
+  th:first-child, td:first-child { text-align:left; color:var(--tenue); font-weight:400; }
+  th { font-weight:600; }
+  td.mejor { color:var(--verde); }
+  .graficos { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width: 560px) { .graficos { grid-template-columns:1fr; } }
+  .graficos canvas { width:100%; aspect-ratio: 2.1; display:block; background:#0d1013; border-radius:6px; }
+  .nota { color:var(--tenue); font-size:12px; margin:8px 0 0; }
+  .zoom { display:flex; gap:6px; }
+  .zoom button { padding:4px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Semáforos: plan base, mejor AG y mejor ABC</h1>
+  <p id="descripcion"></p>
+  <p>Los mapas reciben exactamente la misma demanda de autos y peatones (un escenario que ningún algoritmo vio al optimizar); solo cambian los controles de los cruces y los tiempos de los semáforos. Arrastra para mover y usa la rueda o los botones para acercar. Israel Leiva, Juan Rojas, Sebastián Román y Alejandro Seguel · Sistemas Bio-Inspirados · Proyecto final · desarrollado con Claude. <a href="https://github.com/SebaSRomanH/sistemas-bio-inspirados/tree/main/proyecto-final-transito">Notebook, informe y código</a>.</p>
+</header>
+
+<div class="barra">
+  <select id="mapaSel" title="Mapa"></select>
+  <button id="play" class="prim">▶ Iniciar</button>
+  <select id="vel" title="Velocidad">
+    <option value="1">1×</option><option value="5">5×</option><option value="15" selected>15×</option>
+    <option value="30">30×</option><option value="60">60×</option><option value="120">120×</option>
+  </select>
+  <span id="reloj">07:50</span><span id="fase">calentamiento</span>
+  <input id="tiempo" type="range" min="0" max="100" step="1" value="0">
+  <button id="ir8">Ir a la mitad del periodo medido</button>
+  <label class="chk"><input id="verPeat" type="checkbox" checked> peatones</label>
+  <span class="zoom"><button id="zMas" title="Acercar">+</button><button id="zMenos" title="Alejar">−</button><button id="zReset" title="Ver todo">⤢</button></span>
+</div>
+
+<div class="leyenda">
+  <span><i style="background:#cfe8ff"></i>auto circulando</span>
+  <span><i style="background:var(--rojo)"></i>auto detenido en cola</span>
+  <span><i style="background:#f3a6ff"></i>peatones cruzando</span>
+  <span><i style="background:var(--verde)"></i>semáforo en verde</span>
+  <span><i style="background:var(--amarillo)"></i>amarillo</span>
+  <span><i style="background:#7a2b2b"></i>rojo</span>
+  <span><i class="cuad" style="background:var(--naranjo)"></i>pare</span>
+  <span><i class="tri"></i>ceda el paso</span>
+  <span><i class="anillo" style="border-color:var(--azul)"></i>rotonda</span>
+  <span><i class="anillo" style="border-color:var(--cian)"></i>tipo de control distinto al plan base</span>
+</div>
+
+<div class="mapas" id="mapas"></div>
+
+<div class="abajo">
+  <section class="panel">
+    <h2>Indicadores en este instante</h2>
+    <table id="tabla"></table>
+    <p class="nota">Espera media: tiempo detenido (en colas y esperando entrar a la red) de los viajes ya terminados. Viajes/min: viajes terminados en el último minuto. Antes del periodo medido hay un calentamiento y después un tiempo para que la red se vacíe. En verde, el mejor valor de cada fila.</p>
+    <h2 style="margin-top:12px">Resultado del escenario completo</h2>
+    <table id="final"></table>
+  </section>
+  <section class="panel">
+    <h2>Indicadores en el tiempo <small id="leyendaPlanes"></small></h2>
+    <div class="graficos">
+      <canvas id="g0"></canvas><canvas id="g1"></canvas><canvas id="g2"></canvas><canvas id="g3"></canvas>
+    </div>
+  </section>
+</div>
+
+<script id="datos" type="application/json">__DATOS__</script>
+<script>
+'use strict';
+const TODO = JSON.parse(document.getElementById('datos').textContent);
+let D, M, DUR, NT, TR, PL, canv, xmin, xmax, ymin, ymax, maxSerie;
+const COL = { plan: ['#F2A541', '#5DA9E9', '#B48EDC', '#5BD17A'], auto: '#cfe8ff', cola: '#E8615A', peat: '#f3a6ff',
+              verde: '#5BD17A', amar: '#F5D547', rojo: '#7a2b2b', pare: '#F2A541', ceda: '#F5D547', rot: '#5DA9E9', cian: '#2fd6d6' };
+
+// ------------------------------------------------------------------ geometría de tramos
+function prepararTramos() { TR = D.tramos.map(t => {
+  const g = t.g, acc = [0];
+  for (let i = 1; i < g.length; i++) acc.push(acc[i - 1] + Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]));
+  return { g, acc, L: acc[acc.length - 1] || 1, p: t.p, c: t.c, tl: t.tl };
+}); }
+// punto a distancia d del inicio del tramo k, desplazado `lat` metros a la derecha
+function punto(k, d, lat) {
+  const t = TR[k], g = t.g, acc = t.acc;
+  d = Math.max(0, Math.min(t.L, d));
+  let i = 1; while (i < g.length - 1 && acc[i] < d) i++;
+  const a = g[i - 1], b = g[i], s = acc[i] - acc[i - 1] || 1, f = (d - acc[i - 1]) / s;
+  const ux = (b[0] - a[0]) / s, uy = (b[1] - a[1]) / s;
+  return [a[0] + (b[0] - a[0]) * f + uy * lat, a[1] + (b[1] - a[1]) * f - ux * lat];
+}
+function b64u16(s) {
+  const bin = atob(s), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Uint16Array(u8.buffer);
+}
+
+// ------------------------------------------------------------------ planes: autos, peatones, semáforos y series
+function prepararPlanes() { PL = D.planes.map(pl => {
+  const a = b64u16(pl.autos);
+  const nV = (() => { let n = 0, i = 0; while (i < a.length) { i += 2 * a[i] + 3; n++; } return n; })();
+  const inicio = new Int32Array(nV), nseg = new Int32Array(nV), tdem = new Int32Array(nV), tfin = new Int32Array(nV);
+  let i = 0;
+  for (let v = 0; v < nV; v++) {
+    nseg[v] = a[i]; tdem[v] = a[i + 1]; inicio[v] = i + 2; tfin[v] = a[i + 2 + 2 * a[i]];
+    if (tfin[v] === 65535) tfin[v] = DUR + 1;
+    i += 2 * a[i] + 3;
+  }
+  const llegada = (k, j, te) => te + (j ? M.cruce_s : 0) + TR[k].tl;     // llega al final del tramo
+  // series por segundo con arreglos de diferencias
+  const enRed = new Float64Array(DUR + 2), det = new Float64Array(DUR + 2), fin = new Float64Array(DUR + 2),
+        espFin = new Float64Array(DUR + 2), peat = new Float64Array(DUR + 2);
+  const sumar = (arr, t0, t1) => { t0 = Math.max(0, Math.ceil(t0)); t1 = Math.min(DUR, Math.ceil(t1)); if (t1 > t0) { arr[t0]++; arr[t1]--; } };
+  for (let v = 0; v < nV; v++) {
+    const n = nseg[v], b = inicio[v];
+    if (n === 0) { sumar(det, tdem[v], tfin[v]); continue; }
+    const tIn = a[b + 1];
+    sumar(det, tdem[v], tIn); sumar(enRed, tIn, tfin[v]);
+    let libre = 0;
+    for (let j = 0; j < n; j++) {
+      const k = a[b + 2 * j], te = a[b + 2 * j + 1], ts = j + 1 < n ? a[b + 2 * j + 3] : tfin[v];
+      const tl = llegada(k, j, te); libre += tl - te;
+      if (j + 1 < n) sumar(det, tl, ts);
+    }
+    if (tfin[v] <= DUR) { fin[tfin[v]] += 1; espFin[tfin[v]] += Math.max(0, tfin[v] - tdem[v] - libre); }
+  }
+  const pe = pl.peatones.map(p => ({ x: p[0], y: p[1], nx: p[2], ny: p[3], dur: p[4], ts: b64u16(p[5]) }));
+  for (const p of pe) for (const s of p.ts) sumar(peat, s, s + p.dur);
+  const acum = arr => { for (let t = 1; t <= DUR; t++) arr[t] += arr[t - 1]; return arr; };
+  acum(enRed); acum(det); acum(peat);
+  const finAc = Float64Array.from(fin); acum(finAc);
+  const espAc = Float64Array.from(espFin); acum(espAc);
+  const serie = { enRed, det, terminados: finAc, espera: new Float64Array(DUR + 1), vpm: new Float64Array(DUR + 1), peat };
+  for (let t = 0; t <= DUR; t++) {
+    serie.espera[t] = finAc[t] ? espAc[t] / finAc[t] : 0;
+    serie.vpm[t] = finAc[t] - (t >= 60 ? finAc[t - 60] : 0);
+    serie.peat[t] *= M.grupo_peatones;
+  }
+  // semáforos: estado en t por búsqueda binaria
+  const sem = {};
+  for (const [ci, s] of Object.entries(pl.semaforos)) sem[ci] = { t: s.estados.map(e => e[0]), e: s.estados.map(e => e[1]), acc: s.accesos };
+  return { nombre: pl.nombre, detalle: pl.detalle || '', cambiados: pl.cambiados || [], controles: pl.controles, resumen: pl.resumen,
+           a, nV, inicio, nseg, tdem, tfin, llegada, ptr: new Int32Array(nV), serie, pe, sem };
+}); }
+function estadoSem(s, t) { let lo = 0, hi = s.t.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s.t[m] <= t) lo = m; else hi = m - 1; } return s.e[lo]; }
+function colorAcceso(est, fase) {
+  if (fase === 'A') return est === 0 ? COL.verde : est === 1 ? COL.amar : COL.rojo;
+  return est === 3 ? COL.verde : est === 4 ? COL.amar : COL.rojo;
+}
+
+// ------------------------------------------------------------------ vista (compartida por los dos mapas)
+const vista = { cx: 0, cy: 0, esc: 1 };
+function prepararMapas() {
+  const cont = document.getElementById('mapas'); cont.innerHTML = ''; cont.style.setProperty('--n', Math.min(PL.length, 3));
+  canv = PL.map((P, i) => {
+    const sec = document.createElement('section'); sec.className = 'panel';
+    sec.innerHTML = `<h2><span id="t${i}" style="color:${COL.plan[i]}"></span><small id="r${i}"></small></h2><p class="detalle" id="d${i}"></p><canvas class="mapa" id="m${i}"></canvas>`;
+    cont.appendChild(sec); return sec.querySelector('canvas');
+  });
+  xmin = 1e9; xmax = -1e9; ymin = 1e9; ymax = -1e9;
+  for (const t of TR) for (const [x, y] of t.g) { xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+  vista.cx = (xmin + xmax) / 2; vista.cy = (ymin + ymax) / 2; vista.esc = 1;
+  for (const c of canv) eventosCanvas(c);
+}
+let escBase = 1;
+function ajustar() {
+  for (const c of canv) {
+    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  }
+  const c = canv[0];
+  escBase = Math.min(c.width / (xmax - xmin + 60), c.height / (ymax - ymin + 60));
+  if (!isFinite(escBase) || escBase <= 0) escBase = 1;
+  fondos = null; dibujar();
+}
+function reiniciarVista() { vista.cx = (xmin + xmax) / 2; vista.cy = (ymin + ymax) / 2; vista.esc = 1; fondos = null; dibujar(); }
+const aPant = (c, x, y) => { const e = escBase * vista.esc; return [c.width / 2 + (x - vista.cx) * e, c.height / 2 - (y - vista.cy) * e]; };
+
+// fondo (calles) en un canvas aparte, se rehace solo al mover la vista
+let fondos = null;
+function fondo(c) {
+  const f = document.createElement('canvas'); f.width = c.width; f.height = c.height;
+  const g = f.getContext('2d'), e = escBase * vista.esc;
+  g.fillStyle = '#0d1013'; g.fillRect(0, 0, f.width, f.height);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const tonos = ['#3a4048', '#4a525c', '#5b6570', '#6c7784'];
+  for (const capa of [0, 1, 2, 3]) for (const t of TR) {
+    if (t.c !== capa) continue;
+    g.strokeStyle = tonos[t.c]; g.lineWidth = Math.max(1, t.p * M.ancho_pista * e * 0.9);
+    g.beginPath();
+    t.g.forEach((p, i) => { const [x, y] = aPant(c, p[0] + 0, p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  return f;
+}
+
+// ------------------------------------------------------------------ dibujo de un instante
+function dibujarMapa(ix, t) {
+  const c = canv[ix], g = c.getContext('2d'), P = PL[ix], a = P.a, e = escBase * vista.esc;
+  if (!fondos) fondos = canv.map(fondo);
+  g.drawImage(fondos[ix], 0, 0);
+  const lAuto = M.largo_auto, ap = M.ancho_pista, rAuto = Math.max(1.2, Math.min(4, 1.6 * e));
+  // 1) ubicar cada auto activo: circulando o en cola
+  const colas = new Map(), mov = [];
+  for (let v = 0; v < P.nV; v++) {
+    const n = P.nseg[v], b = P.inicio[v];
+    if (n === 0 || t < a[b + 1] || t >= P.tfin[v]) continue;
+    let j = P.ptr[v];
+    if (j >= n || a[b + 2 * j + 1] > t) j = 0;
+    while (j + 1 < n && a[b + 2 * (j + 1) + 1] <= t) j++;
+    P.ptr[v] = j;
+    const k = a[b + 2 * j], te = a[b + 2 * j + 1], tl = P.llegada(k, j, te);
+    if (t < tl) mov.push(k, te + (j ? M.cruce_s : 0), tl);
+    else { let q = colas.get(k); if (!q) colas.set(k, q = []); q.push(tl); }
+  }
+  // 2) autos en cola: se apilan desde el final del tramo, una fila por pista
+  g.fillStyle = COL.cola;
+  const largoCola = new Map();
+  for (const [k, q] of colas) {
+    q.sort((x, y) => x - y);
+    const tr = TR[k];
+    for (let r = 0; r < q.length; r++) {
+      const pista = r % tr.p, fila = Math.floor(r / tr.p);
+      const [x, y] = aPant(c, ...punto(k, tr.L - 2 - fila * lAuto, (pista + 0.5) * ap * 0.9));
+      g.fillRect(x - rAuto, y - rAuto, 2 * rAuto, 2 * rAuto);
+    }
+    largoCola.set(k, Math.ceil(q.length / tr.p) * lAuto);
+  }
+  // 3) autos circulando: avanzan a velocidad libre hasta la cola
+  g.fillStyle = COL.auto;
+  for (let i = 0; i < mov.length; i += 3) {
+    const k = mov[i], t0 = mov[i + 1], t1 = mov[i + 2], tr = TR[k];
+    const f = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 1;
+    const d = Math.min(f * tr.L, tr.L - (largoCola.get(k) || 0) - 3);
+    const [x, y] = aPant(c, ...punto(k, d, ((i / 3) % tr.p + 0.5) * ap * 0.9));
+    g.beginPath(); g.arc(x, y, rAuto, 0, 6.2832); g.fill();
+  }
+  // 4) peatones: grupos que cruzan la calle de un lado al otro
+  if (document.getElementById('verPeat').checked) {
+    g.fillStyle = COL.peat;
+    const rp = Math.max(1, Math.min(2.6, 1.1 * e));
+    for (const p of P.pe) {
+      const ts = p.ts; let lo = 0, hi = ts.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= t - p.dur) lo = m + 1; else hi = m; }
+      for (let i = lo; i < ts.length && ts[i] <= t; i++) {
+        const f = (t - ts[i]) / p.dur, s = (i % 2 ? 1 : -1) * (2 * f - 1);
+        for (let q = 0; q < 3; q++) {
+          const off = (q - 1) * 1.3;
+          const [x, y] = aPant(c, p.x + p.nx * s + p.ny * off * 0.4, p.y + p.ny * s - p.nx * off * 0.4);
+          g.beginPath(); g.arc(x, y, rp, 0, 6.2832); g.fill();
+        }
+      }
+    }
+  }
+  // 5) controles de cada cruce
+  const rc = Math.max(3, Math.min(8, 3.2 * e));
+  D.cruces.forEach((cr, ci) => {
+    const tipo = P.controles[ci], [x, y] = aPant(c, ...cr.xy);
+    if (tipo === 'semaforo') {
+      const s = P.sem[ci], est = estadoSem(s, t);
+      for (const [k, fz] of s.acc) {
+        const tr = TR[k], [sx, sy] = aPant(c, ...punto(k, tr.L - 1, tr.p * ap * 0.9 + 1.5));
+        g.fillStyle = colorAcceso(est, fz); g.beginPath(); g.arc(sx, sy, rc * 0.62, 0, 6.2832); g.fill();
+      }
+    } else if (tipo === 'pare') {
+      g.fillStyle = COL.pare; g.fillRect(x - rc * 0.6, y - rc * 0.6, rc * 1.2, rc * 1.2);
+    } else if (tipo === 'ceda') {
+      g.fillStyle = COL.ceda; g.beginPath(); g.moveTo(x, y - rc * 0.7); g.lineTo(x + rc * 0.65, y + rc * 0.5); g.lineTo(x - rc * 0.65, y + rc * 0.5); g.fill();
+    } else if (tipo === 'rotonda') {
+      g.strokeStyle = COL.rot; g.lineWidth = 2; g.beginPath(); g.arc(x, y, rc * 1.4, 0, 6.2832); g.stroke();
+    }
+    if (P.cambiados.includes(cr.id)) {
+      g.strokeStyle = COL.cian; g.lineWidth = 2; g.beginPath(); g.arc(x, y, rc * 2.4, 0, 6.2832); g.stroke();
+    }
+  });
+}
+
+// ------------------------------------------------------------------ indicadores y gráficos
+const GRAF = [
+  { id: 'g0', tit: 'Autos en la red', s: 'enRed', fmt: v => v.toFixed(0) },
+  { id: 'g1', tit: 'Autos detenidos (en colas y esperando entrar)', s: 'det', fmt: v => v.toFixed(0) },
+  { id: 'g2', tit: 'Espera media de los viajes terminados (seg.)', s: 'espera', fmt: v => v.toFixed(0) },
+  { id: 'g3', tit: 'Viajes terminados por minuto', s: 'vpm', fmt: v => v.toFixed(0) },
+];
+function calcularMaximos() { maxSerie = GRAF.map(gr => Math.max(...PL.map(P => { let m = 0; for (const v of P.serie[gr.s]) m = Math.max(m, v); return m; })) * 1.08 || 1); }
+function hora(t) { const [hh, mm] = (M.inicio || '00:00').split(':').map(Number); const m = hh * 60 + mm + Math.floor(t / 60);
+  return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function dibujarGraficos(t) {
+  GRAF.forEach((gr, gi) => {
+    const c = document.getElementById(gr.id), dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
+    if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+    const g = c.getContext('2d'), W = c.width, H = c.height, ml = 38 * dpr, mr = 8 * dpr, mt = 20 * dpr, mb = 18 * dpr;
+    g.clearRect(0, 0, W, H); g.font = `${11 * dpr}px system-ui`; g.textBaseline = 'middle';
+    const X = s => ml + (W - ml - mr) * s / DUR, Y = v => H - mb - (H - mt - mb) * v / maxSerie[gi];
+    g.fillStyle = 'rgba(255,255,255,0.035)'; g.fillRect(X(M.T0), mt, X(M.T0 + M.T) - X(M.T0), H - mt - mb);
+    g.fillStyle = '#c9ced6'; g.textAlign = 'left'; g.fillText(gr.tit, 6 * dpr, 10 * dpr);
+    g.strokeStyle = '#2a313a'; g.lineWidth = 1; g.fillStyle = '#8a8f98';
+    for (let q = 0; q <= 2; q++) { const v = maxSerie[gi] / 1.08 * q / 2, y = Y(v); g.beginPath(); g.moveTo(ml, y); g.lineTo(W - mr, y); g.stroke(); g.textAlign = 'right'; g.fillText(gr.fmt(v), ml - 4 * dpr, y); }
+    for (const s of [0, M.T0, M.T0 + 1800, M.T0 + M.T, DUR]) { g.textAlign = s === 0 ? 'left' : s === DUR ? 'right' : 'center'; g.fillText(hora(s), X(s), H - 7 * dpr); }
+    PL.forEach((P, pi) => {
+      const ser = P.serie[gr.s], paso = Math.max(1, Math.floor(DUR / (W / dpr)));
+      g.strokeStyle = COL.plan[pi]; g.lineWidth = 1.6 * dpr; g.beginPath();
+      for (let s = 0; s <= Math.min(t, DUR); s += paso) { const x = X(s), y = Y(ser[s]); s ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    });
+    g.strokeStyle = '#5a636e'; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath(); g.moveTo(X(t), mt); g.lineTo(X(t), H - mb); g.stroke(); g.setLineDash([]);
+  });
+}
+const FILAS = [['Autos en la red', 'enRed', 0, false], ['Autos detenidos', 'det', 0, false], ['Viajes terminados', 'terminados', 0, true],
+               ['Espera media de viajes terminados', 'espera', 0, false, ' seg.'], ['Viajes por minuto', 'vpm', 0, true], ['Peatones cruzando', 'peat', 0, null]];
+const cabecera = () => '<tr><th></th>' + PL.map((P, i) => `<th style="color:${COL.plan[i]}">${P.nombre}</th>`).join('') + '</tr>';
+function marcar(v, masEsMejor) {
+  if (masEsMejor === null || v.every(x => x === v[0])) return -1;
+  const obj = masEsMejor ? Math.max(...v) : Math.min(...v); return v.indexOf(obj);
+}
+function tabla(t) {
+  let h = cabecera();
+  for (const [n, s, dec, masEsMejor, u] of FILAS) {
+    const v = PL.map(P => P.serie[s][Math.min(t, DUR)]), mejor = marcar(v, masEsMejor);
+    h += `<tr><td>${n}</td>` + v.map((x, i) => `<td class="${i === mejor ? 'mejor' : ''}">${x.toFixed(dec)}${u || ''}</td>`).join('') + '</tr>';
+  }
+  document.getElementById('tabla').innerHTML = h;
+}
+function tablaFinal() {
+  const f = [['Costo (lo que minimizan AG y ABC)', 'costo', 1, '', false], ['Espera media por auto', 'espera_auto', 0, ' seg.', false],
+             ['Espera media por peatón', 'espera_peaton', 1, ' seg.', false], ['Autos sin terminar al final', 'no_terminados', 0, '', false],
+             ['Autos que entraron en el periodo medido', 'ingresados', 0, '', null]];
+  let h = cabecera();
+  for (const [n, k, dec, u, mm] of f) {
+    const v = PL.map(P => P.resumen[k]), mejor = marcar(v, mm);
+    h += `<tr><td>${n}</td>` + v.map((x, i) => `<td class="${i === mejor ? 'mejor' : ''}">${x.toFixed(dec)}${u}</td>`).join('') + '</tr>';
+  }
+  document.getElementById('final').innerHTML = h;
+  PL.forEach((P, i) => { document.getElementById('t' + i).textContent = P.nombre; document.getElementById('r' + i).textContent = `costo ${P.resumen.costo.toFixed(0)}`;
+    document.getElementById('d' + i).textContent = P.detalle; });
+  document.getElementById('leyendaPlanes').innerHTML = PL.map((P, i) => `<span style="color:${COL.plan[i]}">━ ${P.nombre}</span>`).join(' &nbsp; ');
+}
+
+// ------------------------------------------------------------------ bucle y controles
+let t = 0, corriendo = false, ultimo = null, ultGraf = -1;
+const slider = document.getElementById('tiempo'); slider.max = DUR;
+function dibujar() {
+  const ti = Math.floor(t);
+  for (let i = 0; i < PL.length; i++) dibujarMapa(i, t);
+  document.getElementById('reloj').textContent = hora(ti);
+  document.getElementById('fase').textContent = ti < M.T0 ? 'calentamiento' : ti < M.T0 + M.T ? 'hora punta (medida)' : 'la red se vacía';
+  slider.value = ti;
+  if (ti !== ultGraf) { tabla(ti); dibujarGraficos(ti); ultGraf = ti; }
+}
+function paso(ahora) {
+  if (!corriendo) return;
+  if (ultimo !== null) t += Math.min(0.25, (ahora - ultimo) / 1000) * Number(document.getElementById('vel').value);
+  ultimo = ahora;
+  if (t >= DUR) { t = DUR; corriendo = false; botonPlay(); }
+  dibujar();
+  if (corriendo) requestAnimationFrame(paso);
+}
+function botonPlay() { document.getElementById('play').textContent = corriendo ? '❚❚ Pausa' : (t >= DUR ? '↺ Repetir' : '▶ Iniciar'); }
+document.getElementById('play').onclick = () => {
+  if (t >= DUR) t = 0;
+  corriendo = !corriendo; ultimo = null; botonPlay();
+  if (corriendo) requestAnimationFrame(paso);
+};
+slider.oninput = () => { t = Number(slider.value); ultGraf = -1; dibujar(); };
+document.getElementById('ir8').onclick = () => { t = M.T0 + M.T / 2; ultGraf = -1; dibujar(); };
+document.getElementById('verPeat').onchange = dibujar;
+const zoom = (fac, px, py) => {
+  const c = canv[0], e0 = escBase * vista.esc;
+  if (px !== undefined) { vista.cx += (px - c.width / 2) / e0 * (1 - 1 / fac); vista.cy -= (py - c.height / 2) / e0 * (1 - 1 / fac); }
+  vista.esc = Math.max(0.6, Math.min(25, vista.esc * fac)); fondos = null; dibujar();
+};
+document.getElementById('zMas').onclick = () => zoom(1.5);
+document.getElementById('zMenos').onclick = () => zoom(1 / 1.5);
+document.getElementById('zReset').onclick = reiniciarVista;
+function eventosCanvas(c) {
+  c.addEventListener('wheel', ev => { ev.preventDefault(); const r = c.getBoundingClientRect(), dpr = c.width / r.width;
+    zoom(ev.deltaY < 0 ? 1.25 : 0.8, (ev.clientX - r.left) * dpr, (ev.clientY - r.top) * dpr); }, { passive: false });
+  let arr = null;
+  c.addEventListener('pointerdown', ev => { arr = [ev.clientX, ev.clientY]; c.setPointerCapture(ev.pointerId); });
+  c.addEventListener('pointermove', ev => {
+    if (!arr) return;
+    const r = c.getBoundingClientRect(), dpr = c.width / r.width, e = escBase * vista.esc;
+    vista.cx -= (ev.clientX - arr[0]) * dpr / e; vista.cy += (ev.clientY - arr[1]) * dpr / e; arr = [ev.clientX, ev.clientY];
+    fondos = null; dibujar();
+  });
+  c.addEventListener('pointerup', () => arr = null);
+  c.addEventListener('dblclick', reiniciarVista);
+}
+window.addEventListener('resize', ajustar);
+function cargarMapa(clave) {
+  D = TODO.mapas[clave]; M = D.meta; DUR = M.dur; NT = D.tramos.length;
+  corriendo = false; t = 0; ultimo = null; ultGraf = -1; botonPlay();
+  prepararTramos(); prepararPlanes(); prepararMapas(); calcularMaximos();
+  document.getElementById('titulo').textContent = M.titulo || 'Semáforos';
+  document.getElementById('descripcion').textContent = M.descripcion || '';
+  slider.max = DUR; fondos = null; tablaFinal(); ajustar();
+}
+const sel = document.getElementById('mapaSel');
+for (const [k, d] of Object.entries(TODO.mapas)) { const o = document.createElement('option'); o.value = k; o.textContent = d.meta.nombre || k; sel.appendChild(o); }
+sel.value = TODO.inicial || Object.keys(TODO.mapas)[0];
+sel.onchange = () => cargarMapa(sel.value);
+cargarMapa(sel.value);
+</script>
+</body>
+</html>

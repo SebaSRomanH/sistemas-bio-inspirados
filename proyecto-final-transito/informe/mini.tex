@@ -1,0 +1,21 @@
+\paragraph{Control: el mismo barrido en Mini-Manhattan.} Para ver qué conclusiones dependen de la red, el barrido completo se
+repitió en la grilla de $6\times6$ del Taller~1 (105 corridas, 3 semillas). Allí todos los cruces parten con semáforos de ciclo
+fijo y el plan base cuesta 94,0, de modo que hay mucho más margen de mejora: el mejor costo encontrado es 28,4.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{Se repite.} Con unas 740 evaluaciones, la referencia del AG ($30{,}9\pm1{,}1$, $-67$\,\%) vuelve a superar a la de
+ABC ($48{,}0\pm8{,}8$, $-49$\,\%), y las tres semillas del AG vuelven a ser mejores que las tres de ABC. En validación, el mejor AG
+reduce el costo un 69,7\,\% y el mejor ABC un 68,2\,\%: sus mejores soluciones son parecidas, pero la de ABC sale de una
+sola configuración favorable (MR $=0{,}6$), mientras que casi todas las configuraciones del AG llegan cerca de ese nivel. También se repite que, en el AG, las generaciones rinden más que la población.
+\item \textbf{No se repite.} La sensibilidad a los parámetros cambia.
+\begin{itemize}\setlength\itemsep{1pt}
+\item En ABC, el límite de abandono deja de importar ($p=0{,}89$). Dominan la tasa MR ($p=0{,}02$) y la amplitud ($p=0{,}05$), y en
+la dirección contraria a Providencia: modificar muchos genes por vecino (MR $=0{,}6$: 34,0) y pasos amplios ($\alpha=2$: 37,4) es
+mucho mejor que pasos pequeños (MR $=0{,}02$: 61,8).
+\item En el AG, una $\sigma$ grande mejora el resultado ($p=0{,}03$; 29,5 con $\sigma=0{,}5$ frente a 33,3 con 0,03), mientras
+que en Providencia $\sigma$ casi no tiene efecto.
+\end{itemize}
+\end{itemize}
+La explicación más probable es que la grilla es regular y parte de un plan muy malo, así que los pasos grandes rinden; en
+Providencia el plan base ya es razonable y los cambios grandes casi siempre empeoran. Por eso la recomendación de parámetros de la
+Sección~6 vale para el caso real, y en otra red hay que volver a calibrarla. La superioridad del AG sobre ABC, en cambio, se
+mantiene en las dos redes.
