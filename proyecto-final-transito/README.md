@@ -1,6 +1,6 @@
 # Proyecto final: optimización de semáforos con AG y ABC (Modalidad 2, experimentación)
 
-Sistemas Bio-Inspirados · Sebastián Román · Diciembre de 2026
+Sistemas Bio-Inspirados · Israel Leiva, Juan Rojas, Sebastián Román y Alejandro Seguel · Diciembre de 2026
 
 Estudio experimental de dos metaheurísticas, un algoritmo genético (AG) y una colonia artificial de abejas (ABC), que programan
 los cruces de una red urbana: tipo de control, ciclo, reparto del verde y desfase. Para cada algoritmo se aplica un diseño OFAT
@@ -15,7 +15,7 @@ los cruces de una red urbana: tipo de control, ciclo, reparto del verde y desfas
 | `simulador.html` | Simulador en tiempo real: plan base, mejor AG y mejor ABC lado a lado, con selector de mapa |
 | `plantilla_simulador.html` | Plantilla que usa el notebook para regenerar el simulador |
 | `resultados/*.jsonl.gz` | Resultados crudos del barrido (una línea por corrida, con su historia y su validación) |
-| `informe/` | Fuentes LaTeX, figuras y tablas del informe |
+| `informe/` | Fuentes LaTeX, figuras y scripts del informe |
 
 ## Cómo reproducir
 
@@ -24,7 +24,7 @@ los cruces de una red urbana: tipo de control, ciclo, reparto del verde y desfas
    - `MAPA = 'dummy'`: grilla de 2×2 cruces. Corre el barrido completo en alrededor de un minuto; sirve para probar funciones, vistas y formatos.
    - `MAPA = 'minimanhattan'`: grilla de 6×6 del Taller 1.
    - `MAPA = 'providencia'`: barrio real de Providencia (OpenStreetMap, 89 cruces), red de la carpeta `semaforos-providencia/`,
-     con el flujo de la calle Valenzuela Castillo triplicado (supuesto de escenario).
+     con la demanda ajustada a flujos informados (Carlos Antúnez ~500 autos/h, Valenzuela Castillo ~200 autos/h, zona de comercio y oficinas).
 3. `CORRER_BARRIDO = 'auto'` corre el barrido en el mapa dummy y, en los otros dos, carga los resultados guardados en
    `resultados/`, y además comprueba que una corrida corta del notebook reproduce exactamente la guardada. Con `True` se
    recalcula todo; en Providencia son unas 2 horas con 2 núcleos.

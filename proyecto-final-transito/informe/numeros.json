@@ -1,23 +1,14 @@
 {
- "costo_base": 500.07342720318576,
- "ref_conocido": 345.97164733050437,
+ "costo_base": 448.98094466420434,
+ "ref_conocido": 295.47275201476,
  "mejores": {
   "AG": {
-   "parametro": "pop",
-   "valor": 80,
-   "semilla": 3,
-   "costo": 345.97164733050437,
-   "evaluaciones": 3200,
+   "parametro": "torneo",
+   "valor": 8,
+   "semilla": 2,
+   "costo": 295.47275201476,
+   "evaluaciones": 740,
    "cambios": [
-    [
-     "semaforo",
-     "pare",
-     "C00",
-     [
-      "Avenida Nueva Providencia",
-      "Guardia Vieja"
-     ]
-    ],
     [
      "semaforo",
      "ceda",
@@ -48,6 +39,16 @@
     ],
     [
      "semaforo",
+     "ceda",
+     "C09",
+     [
+      "Alfredo Barros Err\u00e1zuriz",
+      "Avenida Pedro de Valdivia",
+      "Juana de Arco"
+     ]
+    ],
+    [
+     "semaforo",
      "pare",
      "C12",
      [
@@ -65,8 +66,26 @@
      ]
     ],
     [
-     "rotonda",
+     "semaforo",
+     "pare",
+     "C22",
+     [
+      "Carlos Ant\u00fanez",
+      "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
      "ceda",
+     "C34",
+     [
+      "Avenida Manuel Montt",
+      "Granaderos"
+     ]
+    ],
+    [
+     "rotonda",
+     "pare",
      "C42",
      [
       "Doctor Manuel Barros Borgo\u00f1o"
@@ -75,10 +94,10 @@
     [
      "semaforo",
      "ceda",
-     "C66",
+     "C51",
      [
-      "Avenida Antonio Varas",
-      "Valenzuela Castillo"
+      "Avenida Pedro de Valdivia",
+      "Mar del Plata"
      ]
     ],
     [
@@ -89,15 +108,23 @@
       "Avenida Manuel Montt",
       "Valenzuela Castillo"
      ]
+    ],
+    [
+     "semaforo",
+     "pare",
+     "C87",
+     [
+      "Avenida Pedro de Valdivia"
+     ]
     ]
    ]
   },
   "ABC": {
-   "parametro": "fuentes",
-   "valor": 40,
+   "parametro": "ciclos",
+   "valor": 74,
    "semilla": 3,
-   "costo": 401.8862001414758,
-   "evaluaciones": 2990,
+   "costo": 331.82150989688597,
+   "evaluaciones": 1482,
    "cambios": [
     [
      "semaforo",
@@ -106,6 +133,15 @@
      [
       "Avenida Nueva Providencia",
       "Marchant Pereira"
+     ]
+    ],
+    [
+     "semaforo",
+     "ceda",
+     "C06",
+     [
+      "(sin nombre)",
+      "Avenida Nueva Providencia"
      ]
     ],
     [
@@ -121,29 +157,28 @@
     ],
     [
      "semaforo",
-     "ceda",
-     "C12",
+     "pare",
+     "C34",
      [
-      "Alcalde Rafael Vives",
-      "Avenida Nueva Providencia"
+      "Avenida Manuel Montt",
+      "Granaderos"
      ]
     ],
     [
      "semaforo",
      "ceda",
-     "C19",
+     "C69",
      [
-      "Avenida Pedro de Valdivia",
-      "Carlos Ant\u00fanez"
+      "Avenida Manuel Montt",
+      "Valenzuela Castillo"
      ]
     ],
     [
      "semaforo",
      "pare",
-     "C20",
+     "C87",
      [
-      "Avenida Nueva Providencia",
-      "General del Canto"
+      "Avenida Pedro de Valdivia"
      ]
     ]
    ]
@@ -151,69 +186,69 @@
  },
  "validacion": {
   "Plan base": {
-   "media": 458.6952954506226
+   "media": 365.9846087537042
   },
   "Mejor AG": {
-   "media": 330.4911354932944,
-   "mejora": 27.819579252693124,
+   "media": 287.0268381571218,
+   "mejora": 21.52472071926557,
    "ic": [
-    26.007851119687118,
-    29.63130738569913
+    19.274223172863202,
+    23.775218265667938
    ],
    "gana": 20
   },
   "Mejor ABC": {
-   "media": 366.1431741525772,
-   "mejora": 20.039233590187855,
+   "media": 328.10828079971355,
+   "mejora": 10.177312375876298,
    "ic": [
-    17.85511295357052,
-    22.223354226805192
+    7.462628763028734,
+    12.891995988723862
    ],
    "gana": 20
   }
  },
  "val_full": {
   "Plan base": {
-   "costo": 458.6952954506226,
-   "espera_terminados": 286.0132735184462,
-   "cola_media": 892.5370416666667,
-   "espera_peaton": 24.118943947688457,
-   "no_terminados": 461.6,
-   "forzados": 8055.65,
-   "ingresados": 12361.5
+   "costo": 365.9846087537042,
+   "espera_terminados": 240.6159857752421,
+   "cola_media": 793.8155555555555,
+   "espera_peaton": 24.164827796539402,
+   "no_terminados": 234.2,
+   "forzados": 7432.9,
+   "ingresados": 13147.7
   },
   "Mejor AG": {
-   "costo": 330.4911354932944,
-   "espera_terminados": 226.9266276937904,
-   "cola_media": 699.134486111111,
-   "espera_peaton": 25.65719060849986,
-   "no_terminados": 132.2,
-   "forzados": 8580.4,
-   "ingresados": 12361.5
+   "costo": 287.0268381571218,
+   "espera_terminados": 199.4272540582921,
+   "cola_media": 654.9709861111111,
+   "espera_peaton": 27.25776341937304,
+   "no_terminados": 46.95,
+   "forzados": 7712.7,
+   "ingresados": 13147.7
   },
   "Mejor ABC": {
-   "costo": 366.1431741525772,
-   "espera_terminados": 251.79359423545787,
-   "cola_media": 765.8719027777778,
-   "espera_peaton": 24.760130973078432,
-   "no_terminados": 178.25,
-   "forzados": 8273.3,
-   "ingresados": 12361.5
+   "costo": 328.10828079971355,
+   "espera_terminados": 223.12937984025794,
+   "cola_media": 747.3145000000001,
+   "espera_peaton": 25.783466443261034,
+   "no_terminados": 104.65,
+   "forzados": 4629.55,
+   "ingresados": 13147.7
   }
  },
  "ag_menos_abc": {
-  "media": -35.652038659282766,
+  "media": -41.08144264259177,
   "p": 1.9073486328125e-06
  },
  "referencias": {
   "ag": [
-   404.2422686358247,
-   16.27439401542634
+   338.8870844502863,
+   17.88855545309567
   ],
   "abc": [
-   458.57698341998974,
-   4.151847145393626
+   370.4869513362462,
+   33.88482638235325
   ],
-  "p": 0.1
+  "p": 0.2
  }
 }

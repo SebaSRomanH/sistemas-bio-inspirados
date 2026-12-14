@@ -1,44 +1,44 @@
 algoritmo,parametro,prueba,valor,p,efecto,p_holm
-AG,pop,Kruskal-Wallis,todos,0.043435084153728154,8.128205128205131,
-AG,pop,Mann-Whitney vs ref.,10,0.4,21.285074965793797,0.8
-AG,pop,Mann-Whitney vs ref.,40,1.0,0.9052243871550445,1.0
-AG,pop,Mann-Whitney vs ref.,80,0.1,-26.76618181660865,0.30000000000000004
-AG,prob_mut,Kruskal-Wallis,todos,0.16903968989861712,6.43333333333333,
-AG,prob_mut,Mann-Whitney vs ref.,0.02,0.7,13.777230124988819,1.0
-AG,prob_mut,Mann-Whitney vs ref.,0.05,0.2,-16.697317517146757,0.8
-AG,prob_mut,Mann-Whitney vs ref.,0.3,0.4,14.964463165781922,1.0
-AG,prob_mut,Mann-Whitney vs ref.,0.5,0.7,18.489653401713383,1.0
-AG,sigma,Kruskal-Wallis,todos,0.9047001443707012,1.0333333333333385,
-AG,sigma,Mann-Whitney vs ref.,0.03,1.0,0.6336502376455542,1.0
-AG,sigma,Mann-Whitney vs ref.,0.06,1.0,3.4495008128651534,1.0
-AG,sigma,Mann-Whitney vs ref.,0.24,1.0,5.656234370968775,1.0
-AG,sigma,Mann-Whitney vs ref.,0.5,0.7,-3.590481725779739,1.0
-AG,prob_mut_tipo,Kruskal-Wallis,todos,0.22281614497575108,4.384615384615387,
-AG,prob_mut_tipo,Mann-Whitney vs ref.,0.0,0.4,19.356982830760273,0.8
-AG,prob_mut_tipo,Mann-Whitney vs ref.,0.1,0.4,9.549027761037166,0.8
-AG,prob_mut_tipo,Mann-Whitney vs ref.,0.2,0.2,57.078941484552956,0.6000000000000001
-AG,prob_cruce,Kruskal-Wallis,todos,0.28150914459773274,3.8205128205128176,
-AG,prob_cruce,Mann-Whitney vs ref.,0.0,0.2,27.57629725315809,0.6000000000000001
-AG,prob_cruce,Mann-Whitney vs ref.,0.4,1.0,6.691221955321566,1.0
-AG,prob_cruce,Mann-Whitney vs ref.,1.0,0.4,26.90318525044586,0.8
-AG,torneo,Kruskal-Wallis,todos,0.921698858575407,0.487179487179489,
-AG,torneo,Mann-Whitney vs ref.,2,1.0,0.7265973339062839,1.0
-AG,torneo,Mann-Whitney vs ref.,5,0.7,-7.2085488197449195,1.0
-AG,torneo,Mann-Whitney vs ref.,8,1.0,15.843408572242822,1.0
-ABC,fuentes,Kruskal-Wallis,todos,0.21807985533434962,4.435897435897445,
-ABC,fuentes,Mann-Whitney vs ref.,5,0.7,-22.73167824925622,1.0
-ABC,fuentes,Mann-Whitney vs ref.,20,0.7,-11.640092746578205,1.0
-ABC,fuentes,Mann-Whitney vs ref.,40,0.1,-35.47923340353822,0.30000000000000004
-ABC,limite,Kruskal-Wallis,todos,0.015854224309120552,12.210274790919943,
-ABC,limite,Mann-Whitney vs ref.,5,0.1,26.30604368681952,0.4
-ABC,limite,Mann-Whitney vs ref.,10,0.1,22.388454612789644,0.4
-ABC,limite,Mann-Whitney vs ref.,50,0.1,-9.094354152335029,0.4
-ABC,limite,Mann-Whitney vs ref.,1000000,0.1,-9.094354152335029,0.4
-ABC,MR,Kruskal-Wallis,todos,0.14126808188240209,6.900000000000006,
-ABC,MR,Mann-Whitney vs ref.,0.02,1.0,5.027338472227882,1.0
-ABC,MR,Mann-Whitney vs ref.,0.05,0.7,-7.664362174510131,1.0
-ABC,MR,Mann-Whitney vs ref.,0.3,0.7,-4.946815872120055,1.0
-ABC,MR,Mann-Whitney vs ref.,0.6,0.1,22.301598531857962,0.4
-ABC,amplitud,Kruskal-Wallis,todos,0.11329301336363029,4.355555555555554,
-ABC,amplitud,Mann-Whitney vs ref.,0.5,0.1,-30.781553801448695,0.2
-ABC,amplitud,Mann-Whitney vs ref.,2.0,0.7,13.257710906604416,0.7
+AG,pop,Kruskal-Wallis,todos,0.0718977724964646,7.000000000000014,
+AG,pop,Mann-Whitney vs ref.,10,0.7,26.85404977886128,0.8
+AG,pop,Mann-Whitney vs ref.,40,0.4,-9.046875694380901,0.8
+AG,pop,Mann-Whitney vs ref.,80,0.1,-12.007826945963643,0.30000000000000004
+AG,prob_mut,Kruskal-Wallis,todos,0.7051363023057121,2.1666666666666714,
+AG,prob_mut,Mann-Whitney vs ref.,0.02,1.0,10.220137656518546,1.0
+AG,prob_mut,Mann-Whitney vs ref.,0.05,0.4,-5.793000299804305,1.0
+AG,prob_mut,Mann-Whitney vs ref.,0.3,0.4,20.42330626271388,1.0
+AG,prob_mut,Mann-Whitney vs ref.,0.5,1.0,18.417447127424055,1.0
+AG,sigma,Kruskal-Wallis,todos,0.766378504160957,1.8333333333333357,
+AG,sigma,Mann-Whitney vs ref.,0.03,1.0,9.791335753872772,1.0
+AG,sigma,Mann-Whitney vs ref.,0.06,0.4,-9.082505249807753,1.0
+AG,sigma,Mann-Whitney vs ref.,0.24,0.7,6.622987880373159,1.0
+AG,sigma,Mann-Whitney vs ref.,0.5,0.7,10.382259916310431,1.0
+AG,prob_mut_tipo,Kruskal-Wallis,todos,0.04343508415372802,8.128205128205138,
+AG,prob_mut_tipo,Mann-Whitney vs ref.,0.0,1.0,15.332514455807882,1.0
+AG,prob_mut_tipo,Mann-Whitney vs ref.,0.1,0.2,32.59038448513803,0.4
+AG,prob_mut_tipo,Mann-Whitney vs ref.,0.2,0.1,62.56416346641049,0.30000000000000004
+AG,prob_cruce,Kruskal-Wallis,todos,0.2935754062393193,3.7179487179487225,
+AG,prob_cruce,Mann-Whitney vs ref.,0.0,0.4,20.837228743650428,0.8
+AG,prob_cruce,Mann-Whitney vs ref.,0.4,0.2,30.154346910183392,0.6000000000000001
+AG,prob_cruce,Mann-Whitney vs ref.,1.0,1.0,10.725914368372287,1.0
+AG,torneo,Kruskal-Wallis,todos,0.13189792861646846,5.61538461538462,
+AG,torneo,Mann-Whitney vs ref.,2,0.4,26.190579732538254,1.0
+AG,torneo,Mann-Whitney vs ref.,5,0.7,2.9627629720740742,1.0
+AG,torneo,Mann-Whitney vs ref.,8,1.0,0.6314100392077648,1.0
+ABC,fuentes,Kruskal-Wallis,todos,0.5565954715609422,2.0769230769230873,
+ABC,fuentes,Mann-Whitney vs ref.,5,0.7,13.113129153213606,1.0
+ABC,fuentes,Mann-Whitney vs ref.,20,1.0,10.772539616360916,1.0
+ABC,fuentes,Mann-Whitney vs ref.,40,1.0,-4.12137028605423,1.0
+ABC,limite,Kruskal-Wallis,todos,0.1002890759422175,7.772182254196644,
+ABC,limite,Mann-Whitney vs ref.,5,0.1,39.72758417741369,0.4
+ABC,limite,Mann-Whitney vs ref.,10,0.4,39.72758417741369,1.0
+ABC,limite,Mann-Whitney vs ref.,50,1.0,-14.375178324974968,1.0
+ABC,limite,Mann-Whitney vs ref.,1000000,1.0,-14.375178324974968,1.0
+ABC,MR,Kruskal-Wallis,todos,0.43850401935864025,3.7666666666666657,
+ABC,MR,Mann-Whitney vs ref.,0.02,1.0,-0.154419263808677,1.0
+ABC,MR,Mann-Whitney vs ref.,0.05,1.0,8.827049889476086,1.0
+ABC,MR,Mann-Whitney vs ref.,0.3,0.7,23.95062033407237,1.0
+ABC,MR,Mann-Whitney vs ref.,0.6,0.4,17.650298422659432,1.0
+ABC,amplitud,Kruskal-Wallis,todos,0.7326324677392166,0.62222222222222,
+ABC,amplitud,Mann-Whitney vs ref.,0.5,1.0,-6.771348660899491,1.0
+ABC,amplitud,Mann-Whitney vs ref.,2.0,0.7,-11.756538408153176,1.0
