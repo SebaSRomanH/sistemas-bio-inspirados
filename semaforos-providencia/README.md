@@ -26,30 +26,38 @@ Un algoritmo genético (AG) decide, para los 30 cruces importantes del sector, *
 
 **Calibración.** Con el plan actual, el modelo reproduce en promedio el 89 % del flujo medido en 6 cruces (entre 69 % y 109 % según el cruce), con la punta mañana muy congestionada.
 
-**AG.** Plan base y plan del AG, comparados en 6 escenarios de demanda que el AG no vio:
+**El plan base es modelado.** De los 89 cruces, 48 tienen su control mapeado en OpenStreetMap y 41 tienen un control supuesto. Los tiempos de los semáforos son calculados (ciclo de 90 seg. con el verde repartido según la demanda del modelo), no los programados por la UOCT. Las mejoras que siguen son respecto de este plan.
 
-| Plan | Costo | Espera por auto | Espera por peatón | Autos sin terminar |
-|---|---|---|---|---|
-| Actual (plan base) | 444 | 279 seg. | 24,1 seg. | 436 |
-| Algoritmo genético | 409 | 261 seg. | 25,5 seg. | 368 |
+**AG robusto a la regla de desbloqueo.** Cuando un auto lleva un tiempo detenido frente a un tramo lleno, el motor lo deja entrar igual; sin esa regla, la red se traba por completo. Como su valor es un supuesto, cada plan se evalúa con desbloqueo rápido (60 seg.) y lento (240 seg.). El AG se corre 3 veces, en dos variantes: cambiando tipo de control y tiempos, o solo tiempos.
 
-El AG baja el costo medio un 8 %, con mejoras de entre 1 % y 12 % según el escenario. La mayor parte de la ganancia viene de ajustar ciclos, repartos y desfases. Además reemplaza 5 semáforos de calles transversales con poco tránsito por pare o ceda, y no propone rotondas nuevas.
+**Validación.** 20 escenarios de demanda que el AG no vio, comparación emparejada con el plan base y tres reglas de desbloqueo. Reducción del costo (media e IC 95 %):
+
+| Desbloqueo tras | AG solo tiempos | AG tipo y tiempos |
+|---|---|---|
+| 60 seg. | 1,2 % (−1,4 a 3,8) | 4,7 % (2,8 a 6,6) |
+| 120 seg. (nominal) | 14,2 % (11,3 a 17,2) | 13,2 % (11,1 a 15,2) |
+| 240 seg. | 25,6 % (22,2 a 29,0) | 14,3 % (11,0 a 17,6) |
+
+- **El signo de la mejora es robusto; su tamaño depende del supuesto de desbloqueo.** El plan anterior, entrenado solo con 120 seg., mejoraba 7 % con esa regla pero nada con 60 seg.
+- **La mayor parte de la ganancia viene de los tiempos.** Cambiar tipos de control (3 semáforos pasan a pare o ceda) solo ayuda con desbloqueo rápido. El AG no propone rotondas nuevas.
+- **La regla de desbloqueo pesa mucho en el modelo:** con 120 seg. hay entre 0,56 y 0,64 entradas forzadas por auto.
+- **Las corridas del AG no coinciden:** las 6 corridas mejoran entre 3,9 % y 14,2 % con la regla nominal. La tabla muestra la mejor corrida de cada variante, elegida por su costo de entrenamiento.
 
 ![Validación](fig_validacion.png)
 
 ![Plan propuesto](fig_plan_ag.png)
 
-**Limitaciones.** Los flujos peatonales son supuestos (1.200, 400 y 100 peatones/h según la calle), y la espera peatonal se promedia en toda la red. El borde norte (Avenida Providencia y Nueva Providencia) tiene tramos muy cortos y depende de una regla de desbloqueo. El costo no incluye construir rotondas ni instalar o retirar semáforos.
+**Limitaciones.** El plan base es modelado. Los flujos peatonales son supuestos (1.200, 400 y 100 peatones/h según la calle), y la espera peatonal se promedia en toda la red. El resultado depende de la regla de desbloqueo. La búsqueda es corta y varía entre corridas. El costo no incluye construir rotondas ni instalar o retirar semáforos.
 
 ## Archivos
 
 | Archivo | Contenido |
 |---|---|
 | `simulador.html` | Simulador web autocontenido con los dos planes y los indicadores en vivo (datos incluidos, 2,6 MB) |
-| `AG_semaforos_Providencia.ipynb` | Notebook autocontenido: motor de simulación, validación, calibración, AG, resultados y simulador visual. Con `CORRER_AG = False` carga el plan guardado y corre en menos de 1 min; con `True` corre el AG completo (unos 10 min con 2 núcleos) |
+| `AG_semaforos_Providencia.ipynb` | Notebook autocontenido: motor de simulación, validación, calibración, AG, resultados y simulador visual. Con `CORRER_AG = False` carga las corridas guardadas y corre en unos 3 min; con `True` corre las 6 corridas del AG (alrededor de 1 hora con 2 núcleos) |
 | `red.json` | La red ya construida: cruces, tramos, giros, control actual, peatones y tiempos base |
 | `red_providencia.py` | Construye `red.json` desde un archivo de OpenStreetMap: `python red_providencia.py map.osm red.json` |
-| `resultado_ag.json` | Mejor plan encontrado (genoma), historia de la evolución y validación |
+| `resultado_ag.json` | Las 6 corridas del AG (genoma del mejor plan e historia), con los parámetros, semillas y versiones de las librerías usadas |
 | `fig_*.png` | Figuras del notebook |
 
 ## Fuentes
