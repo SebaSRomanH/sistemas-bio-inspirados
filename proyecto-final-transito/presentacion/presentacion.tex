@@ -1,0 +1,346 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{babel}
+\babelprovide[import,main]{spanish}
+\usepackage{fontspec}
+\setsansfont{Inter}[Path=/usr/share/fonts/opentype/inter/, Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic, Scale=0.95]
+\usepackage{booktabs,tikz}
+\graphicspath{{../informe/}}
+
+\definecolor{fondo}{HTML}{FFFFFF}
+\definecolor{tinta}{HTML}{1F2328}
+\definecolor{gris}{HTML}{6A737D}
+\definecolor{acento}{HTML}{0B6E99}
+\definecolor{ag}{HTML}{1F77B4}
+\definecolor{abc}{HTML}{E07B00}
+\definecolor{suave}{HTML}{EEF4F8}
+
+\setbeamercolor{normal text}{fg=tinta,bg=fondo}
+\setbeamercolor{frametitle}{fg=tinta}
+\setbeamercolor{structure}{fg=acento}
+\setbeamercolor{itemize item}{fg=acento}
+\setbeamercolor{itemize subitem}{fg=gris}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{6pt}\insertframetitle\par\vspace{-2pt}{\color{acento}\rule{2.2cm}{2pt}}}
+\setbeamertemplate{footline}{\hfill{\color{gris}\scriptsize Leiva, Rojas, Román y Seguel \quad\insertframenumber\,/\,\inserttotalframenumber}\hspace*{10pt}\vspace{6pt}}
+\setlength{\leftmargini}{1.2em}
+
+\newcommand{\dato}[2]{\begin{minipage}[t]{3.6cm}\centering{\color{acento}\fontsize{26}{28}\selectfont\bfseries #1}\\[3pt]{\small\color{gris}#2}\end{minipage}}
+\newcommand{\caja}[1]{\begin{beamercolorbox}[sep=8pt,rounded=true]{bloque}#1\end{beamercolorbox}}
+\setbeamercolor{bloque}{bg=suave,fg=tinta}
+
+\begin{document}
+
+%----------------------------------------------------------------
+\begin{frame}[plain]
+\vspace{1.2cm}
+{\color{acento}\small\bfseries SISTEMAS BIO-INSPIRADOS \,·\, PROYECTO FINAL \,·\, MODALIDAD 2}\\[10pt]
+{\fontsize{26}{30}\selectfont\bfseries Programación de semáforos\\con un algoritmo genético y\\una colonia de abejas}\\[12pt]
+{\large\color{gris} Cómo resolvimos un barrio real de Providencia}\\[1.4cm]
+Israel Leiva \quad Juan Rojas \quad Sebastián Román \quad Alejandro Seguel\\[2pt]
+{\small\color{gris} Magíster en Inteligencia Artificial \,·\, Diciembre de 2026}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{La pregunta}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\begin{itemize}\setlength\itemsep{8pt}
+\item En hora punta, buena parte del atasco depende de \textbf{cómo se controla cada cruce}.
+\item En cada cruce hay cuatro decisiones:
+  \begin{itemize}
+  \item qué control tiene: semáforo, ceda, pare o rotonda;
+  \item cuánto dura el ciclo;
+  \item cómo se reparte el verde;
+  \item con qué desfase respecto de los vecinos.
+  \end{itemize}
+\item Un cambio en un cruce afecta a los vecinos: las colas se propagan.
+\end{itemize}
+\column{0.44\textwidth}
+\caja{\textbf{Nuestra pregunta}\\[4pt]
+Con el mismo número de simulaciones, ¿busca mejor un \textcolor{ag}{\textbf{algoritmo genético}} o una
+\textcolor{abc}{\textbf{colonia de abejas}}?\\[4pt]
+¿Y qué parámetros importan en cada uno?}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{El camino que recorrimos}
+\begin{center}
+\begin{tikzpicture}[x=2.55cm, every node/.style={font=\small, align=center}]
+\draw[gris, line width=1.2pt] (0,0) -- (5,0);
+\foreach \x/\t/\d in {0/Taller 1/Mini-Manhattan\\ grilla 6$\times$6, 1/Red real/Providencia desde\\ OpenStreetMap, 2/Motor en C/20 a 30 veces\\ más rápido, 3/Dos\\ algoritmos/AG y ABC\\ con OFAT, 4/Datos\\ de campo/demanda\\ recalibrada, 5/Resultados/informe y\\ simulador}{
+  \fill[acento] (\x,0) circle (4pt);
+  \node[above=8pt, font=\small\bfseries, text width=2.1cm] at (\x,0) {\t};
+  \node[below=8pt, text width=2.1cm, color=gris, font=\footnotesize] at (\x,0) {\d};
+}
+\end{tikzpicture}
+\end{center}
+\vspace{6pt}
+\begin{itemize}
+\item Partimos del Taller 1, donde un AG programaba los semáforos de una grilla artificial.
+\item El proyecto escaló a un barrio real y comparó dos metaheurísticas con un diseño experimental.
+\item Cada vez que aprendíamos algo nuevo del barrio, \textbf{repetimos el experimento completo}.
+\end{itemize}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{El barrio: Providencia}
+\begin{columns}[c]
+\column{0.42\textwidth}
+\begin{itemize}\setlength\itemsep{6pt}
+\item Barrio entre Manuel Montt, Pedro de Valdivia, Nueva Providencia y Pocuro.
+\item Sacamos la red de \textbf{OpenStreetMap}: 89 cruces y 228 tramos dirigidos.
+\item Los algoritmos deciden \textbf{30 cruces}: los semáforos, la rotonda y los cruces donde cabe una rotonda.
+\item Cada cruce son 4 genes, así que el genoma tiene \textbf{120 genes}.
+\end{itemize}
+\column{0.56\textwidth}
+\centering\includegraphics[height=0.78\textheight]{fig_red.png}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{El simulador: la función de aptitud}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Cómo simula}
+\begin{itemize}\setlength\itemsep{4pt}
+\item Avanza segundo a segundo y modela colas: cada auto recorre su tramo y espera al final.
+\item Sale del cruce según el control, el espacio que queda en el tramo siguiente y los peatones.
+\item Simula una hora punta completa, con unos 13\,000 autos.
+\end{itemize}
+\vspace{6pt}
+\textbf{El problema: era lento}
+\begin{itemize}
+\item En Python, cada plan tardaba 4\,s en evaluarse.
+\item Reescribimos el ciclo en C. Da el \textbf{mismo resultado} en 45 casos de prueba y es entre 20 y 30 veces más rápido.
+\end{itemize}
+\column{0.46\textwidth}
+\caja{\textbf{Costo a minimizar}\\[6pt]
+$J = 0{,}85\,\bar w_{\text{auto}} + 0{,}15\,\bar q + 0{,}5\,\bar w_{\text{peatón}}$\\[8pt]
+{\small Es el promedio de 4 escenarios: 2 días de demanda distintos y 2 reglas de desbloqueo. Así, un plan que funciona solo en un caso particular saca mala nota.}}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{La demanda: aprender del barrio}
+\begin{columns}[t]
+\column{0.5\textwidth}
+\textbf{Primera versión}
+\begin{itemize}
+\item Calibrada con los conteos de 2022.
+\item Reproducía el 89\,\% del flujo medido en 6 cruces.
+\end{itemize}
+\vspace{6pt}
+\textbf{Lo que nos faltaba}
+\begin{itemize}
+\item Es una zona de comercio, oficinas, universidades y restaurantes.
+\item Carlos Antúnez lleva unos 500 autos/h; el modelo le daba unos 100.
+\item Valenzuela Castillo lleva unos 200 autos/h.
+\end{itemize}
+\column{0.46\textwidth}
+\textbf{Qué cambiamos}
+\begin{itemize}
+\item Más viajes que nacen y terminan dentro del barrio.
+\item Menos rechazo a usar las calles locales.
+\item Más atracción de destinos en Carlos Antúnez.
+\item Las avenidas cambiaron solo un 3\,\%.
+\end{itemize}
+\vspace{6pt}
+\textbf{Un dataset que descartamos}\\
+{\small La capa de flujo del Observatorio de Ciudades UC (SECTRA) asigna 1111 autos/h a casi todas las calles. Son categorías, no mediciones.}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Dos formas de buscar}
+\begin{columns}[t]
+\column{0.48\textwidth}
+{\color{ag}\large\bfseries Algoritmo genético}\\[6pt]
+\begin{itemize}\setlength\itemsep{3pt}
+\item Funciona como una cría selectiva de planes.
+\item Elige padres por torneo.
+\item Usa cruce uniforme por cruce: los 4 genes de un cruce viajan juntos.
+\item Muta los tiempos con ruido gaussiano y a veces cambia el tipo de control.
+\item Conserva siempre a los 2 mejores (elitismo).
+\end{itemize}
+\column{0.48\textwidth}
+{\color{abc}\large\bfseries Colonia de abejas (ABC)}\\[6pt]
+\begin{itemize}\setlength\itemsep{3pt}
+\item Funciona como un grupo de exploradores.
+\item Cada obrera mejora su propio plan mirando la diferencia con el de otra.
+\item Las observadoras refuerzan los planes que van mejor.
+\item Las exploradoras abandonan los planes estancados y parten de nuevo al azar.
+\end{itemize}
+\end{columns}
+\vspace{10pt}
+\centering\caja{\centering Los dos usan el mismo genoma, la misma aptitud y la misma población inicial. Solo cambia cómo buscan.}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Diseño experimental: OFAT}
+\begin{columns}[c]
+\column{0.55\textwidth}
+\begin{itemize}\setlength\itemsep{5pt}
+\item Partimos de una configuración de referencia y cambiamos \textbf{un parámetro a la vez}.
+\item AG: población, generaciones, mutación ($p_m$ y $\sigma$), cambio de tipo, cruce y torneo. Son 21 configuraciones.
+\item ABC: fuentes, ciclos, límite de abandono, MR y amplitud. Son 14 configuraciones.
+\item Repetimos cada configuración con 3 semillas, en total \textbf{105 corridas}.
+\item Usamos un truco para el presupuesto: una corrida de 80 generaciones contiene a la de 40, así que leímos los cortes sin volver a correr.
+\item Para validar, probamos los mejores planes en \textbf{20 días de demanda nuevos}.
+\end{itemize}
+\column{0.4\textwidth}
+\centering
+\dato{105}{corridas por mapa}\\[8pt]
+\dato{98\,000}{planes simulados}\\[8pt]
+\dato{$\sim$2 h}{de cálculo con 2 núcleos}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Qué parámetros importan: AG}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering\includegraphics[height=0.82\textheight]{fig_ofat_ag.png}
+\column{0.4\textwidth}
+\begin{itemize}\setlength\itemsep{6pt}
+\item \textbf{Cambio de tipo:} es el único efecto significativo ($p=0{,}043$). Conviene cambiar el tipo poco o nada.
+\item \textbf{Torneo:} con más presión de selección, el resultado mejora siempre. Con $k=8$ salió la mejor solución.
+\item \textbf{Mutación} ($p_m$, $\sigma$): casi no influye.
+\item \textbf{Presupuesto:} el AG mejora hasta unas 1\,500 evaluaciones y después se estanca.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Qué parámetros importan: ABC}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering\includegraphics[width=\textwidth]{fig_ofat_abc.png}
+\column{0.4\textwidth}
+\begin{itemize}\setlength\itemsep{6pt}
+\item \textbf{Las exploradoras empeoran el resultado.} Con un límite de 5, ABC queda apenas un 6\,\% bajo el plan base; sin exploradoras, un 18\,\%.
+\item Conviene modificar pocos genes por vecino (MR $\le 0{,}1$).
+\item ABC se estanca cerca del ciclo 37: duplicar los ciclos casi no ayuda.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Exploración contra explotación}
+\centering\includegraphics[height=0.52\textheight]{fig_convergencia.png}
+\vspace{2pt}
+\begin{columns}[t]
+\column{0.48\textwidth}
+{\color{ag}\bfseries AG:} la diversidad colapsa en pocas generaciones, pero sigue mejorando. Le conviene concentrar la búsqueda.
+\column{0.48\textwidth}
+{\color{abc}\bfseries ABC:} la diversidad casi no baja. Gasta muchas evaluaciones en planes malos.
+\end{columns}
+\vspace{6pt}
+\centering{\small\color{gris} Con 750 intentos en 120 dimensiones, gana quien mejora bien una buena región, no quien recorre muchas.}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{AG contra ABC}
+\begin{columns}[c]
+\column{0.55\textwidth}
+\centering\includegraphics[width=\textwidth]{fig_validacion.png}
+\column{0.43\textwidth}
+\textbf{Mismo presupuesto (unas 750 evaluaciones)}\\[4pt]
+\textcolor{ag}{AG: $-25\,\%$} \quad frente a \quad \textcolor{abc}{ABC: $-17\,\%$}\\[10pt]
+\textbf{Validación en 20 días nuevos}
+\begin{itemize}
+\item Mejor AG: \textbf{$-21{,}5\,\%$} (IC 95\,\%: 19,3--23,8).
+\item Mejor ABC: \textbf{$-10{,}2\,\%$} (IC 95\,\%: 7,5--12,9).
+\item El AG le gana a ABC en los 20 días ($p=2\times10^{-6}$).
+\end{itemize}
+\vspace{4pt}
+{\small\color{gris} En Mini-Manhattan también gana el AG.}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Qué cambian las soluciones}
+\centering\includegraphics[height=0.6\textheight]{fig_planes_mapa.png}
+\begin{itemize}
+\item El AG cambia el tipo de 12 cruces y \textbf{quita 11 de los 28 semáforos}, sobre todo en las avenidas.
+\item La espera de los autos baja de 241 a 199\,s, pero la de los peatones \textbf{sube un 13\,\%}.
+\end{itemize}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Simulador en tiempo real}
+\begin{columns}[c]
+\column{0.66\textwidth}
+\centering\includegraphics[height=0.8\textheight]{fig_simulador.png}
+\column{0.32\textwidth}
+\begin{itemize}\setlength\itemsep{6pt}
+\item Muestra el plan base, el mejor AG y el mejor ABC lado a lado, con la misma demanda.
+\item Tiene un selector de mapa: dummy, Mini-Manhattan y Providencia.
+\item A las 08:30 hay 717 autos detenidos con el AG, frente a 863 con el plan base.
+\end{itemize}
+\vspace{8pt}
+{\small\color{acento}\bfseries Demo: simulador.html}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Lo que aprendimos (y lo que falta)}
+\begin{columns}[t]
+\column{0.48\textwidth}
+\textbf{Lecciones}
+\begin{itemize}\setlength\itemsep{4pt}
+\item Con poco presupuesto en muchas dimensiones, \textbf{explotar} rinde más que explorar.
+\item Los parámetros óptimos dependen de la red. En Mini-Manhattan convenían pasos grandes.
+\item Revisar los datos del barrio cambió los números, pero no la conclusión.
+\item Hacerlo rápido (motor en C) permitió repetir todo tres veces.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Limitaciones}
+\begin{itemize}\setlength\itemsep{4pt}
+\item El costo no incluye \textbf{seguridad vial}: por eso el AG quita semáforos de las avenidas.
+\item Los pesos de $J$ son una elección de diseño: los peatones aportan solo entre un 3 y un 5\,\% del costo.
+\item Las rutas son fijas: los autos no se desvían si cambia el plan.
+\item Con 3 semillas solo se detectan efectos grandes.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}{Recomendación}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lll}
+\toprule
+& Parámetro & Valor\\
+\midrule
+\textcolor{ag}{AG} & Torneo & $k = 5$ a 8\\
+& Cambio de tipo & $p_t = 0$ a $0{,}04$\\
+& Cruce & $p_c = 0{,}8$ a 1\\
+& Mutación & $p_m \approx 0{,}05$\\
+& Presupuesto & $\sim$1\,500 eval.\\
+\midrule
+\textcolor{abc}{ABC} & Límite de abandono & $L \ge 50$\\
+& Tasa MR & 0,02 a 0,1\\
+\bottomrule
+\end{tabular}
+\column{0.4\textwidth}
+\caja{\textbf{En una frase}\\[4pt]
+Para programar semáforos en un barrio real con pocos miles de simulaciones, usar un \textbf{AG con torneo grande}, que cambie poco
+los tipos de control, y sumarle al costo un término de seguridad vial.}
+\end{columns}
+\end{frame}
+
+%----------------------------------------------------------------
+\begin{frame}[plain]
+\vspace{2.2cm}
+\centering
+{\fontsize{30}{34}\selectfont\bfseries Gracias}\\[14pt]
+{\large\color{gris} Preguntas}\\[1.4cm]
+{\small Notebook, informe, simulador y resultados en\\
+\texttt{github.com/SebaSRomanH/sistemas-bio-inspirados} \,·\, carpeta \texttt{proyecto-final-transito}}
+\end{frame}
+
+\end{document}
