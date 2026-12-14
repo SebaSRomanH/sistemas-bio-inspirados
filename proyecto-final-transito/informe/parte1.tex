@@ -63,6 +63,40 @@ de la regla de \emph{desbloqueo} $a$: un auto detenido más de $a$ segundos fren
 que la red se trabe por completo, pero es un supuesto; promediar con un desbloqueo rápido y uno lento impide que el algoritmo
 aproveche un valor particular. Se minimiza $J$.
 
+\paragraph{Sobre los pesos.} Los pesos de~\eqref{eq:J} son una elección de diseño heredada del simulador de Providencia, no un
+resultado: la espera de los autos es el objetivo principal; la cola castiga las filas que se derraman hacia los cruces vecinos; y la
+espera de los peatones evita que el optimizador entregue todo el verde a los autos. A la espera de cada auto que no alcanza a salir
+de la red al final de la hora se le suma un castigo de $0{,}35\times3\,600$\,s, para que un plan no pueda ``mejorar'' dejando autos
+atrapados. Como los términos tienen unidades distintas (segundos y autos), los pesos no indican cuánto aporta cada uno. La
+Tabla~\ref{tab:aportes} muestra el aporte real en los escenarios de validación (Sección~4).
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Plan base} & \multicolumn{2}{c}{Mejor AG}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Término & Valor & Aporte a $J$ & Valor & Aporte a $J$\\
+\midrule
+$0{,}85\,\bar w^{\,\text{auto}}$ (con castigo) & 276\,s & 235 (64\,\%) & 206\,s & 175 (61\,\%)\\
+$0{,}15\,\bar q$ & 794 autos & 119 (33\,\%) & 655 autos & 98 (34\,\%)\\
+$0{,}5\,\bar w^{\,\text{peatón}}$ & 24,2\,s & 12 (3\,\%) & 27,3\,s & 14 (5\,\%)\\
+\midrule
+$J$ & & 366 & & 287\\
+\bottomrule
+\end{tabular}
+\caption{Aporte de cada término al costo, en la media de los 20 escenarios de validación.}
+\label{tab:aportes}
+\end{table}
+
+La cola pesa mucho más de lo que sugiere su 0,15, porque se cuentan cientos de autos detenidos, y los peatones aportan apenas entre
+un 3 y un 5\,\% del costo. En consecuencia, el optimizador acepta empeorar a los peatones si gana algo para los autos: en el mejor plan
+del AG, la espera de los peatones sube 3,1\,s (1,5 unidades de $J$), mientras que la de los autos baja unos 70\,s (unas 60 unidades).
+Otras formas de fijar los pesos serían más defendibles: medir todo en segundos-persona perdidos (unas 1,3 personas por auto y una
+por peatón), normalizar cada término por su valor en el plan base, o tratar autos y peatones como objetivos separados y buscar el
+frente de Pareto, por ejemplo con NSGA-II \cite{deb}. Cualquiera de ellas cambia el problema y obligaría a repetir los
+experimentos; aquí se mantiene la función original y la comparación entre algoritmos y parámetros vale para ella.
+
 \paragraph{Demanda y rutas.}\label{sec:demanda} Los autos entran por las calles del borde según un proceso de Poisson, con una
 tasa por pista que depende de la categoría de la calle y que está ajustada por corredor con los conteos de 2022. Los puntos
 internos (estacionamientos y edificios) generan 80 autos/h cada uno. El destino se sortea entre las salidas, con probabilidad
