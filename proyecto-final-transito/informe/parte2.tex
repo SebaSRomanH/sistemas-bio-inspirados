@@ -109,6 +109,14 @@ semilla 3), $331{,}8$.
 La Figura~\ref{fig:val} y la Tabla~\ref{tab:val} comparan ambos planes con el plan base en 20 escenarios de demanda que ningún
 algoritmo vio, con desbloqueo nominal de 120\,s.
 
+La Figura~\ref{fig:planes} muestra dónde cambian el tipo de control las dos soluciones.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_planes_mapa.png}
+\caption{Tipo de control de cada cruce en el plan base y en las mejores soluciones. Los anillos marcan los cruces cuyo tipo cambió.}
+\label{fig:planes}
+\end{figure}
+
 \begin{figure}[H]
 \centering\includegraphics[width=\textwidth]{fig_validacion.png}
 \caption{Validación. (a) Costo de cada plan en los 20 escenarios. (b) Reducción del costo respecto del plan base en cada escenario,
@@ -137,6 +145,22 @@ Cruces con tipo de control cambiado & -- & 12 de 30 & 6 de 30\\
 (prueba de Wilcoxon emparejada, $p=2\times10^{-6}$).}
 \label{tab:val}
 \end{table}
+
+\subsection{Simulador en tiempo real}
+Para comparar las soluciones de forma visual se construyó un simulador web (\texttt{simulador.html}) que reproduce, lado a lado y
+con exactamente la misma demanda, el plan base, la mejor solución del AG y la de ABC en un escenario que ningún algoritmo vio al
+optimizar (Figura~\ref{fig:sim}). Cada punto es un auto (blanco si circula, rojo si está detenido en cola), los cruces muestran el
+estado de su semáforo o su tipo de control, y los paneles inferiores comparan en vivo los autos en la red, los detenidos, la espera
+media y los viajes terminados por minuto. Un selector permite cambiar entre las tres redes (dummy, Mini-Manhattan y Providencia).
+En la mitad de la hora medida ya se aprecian las diferencias: el plan del AG tiene 717 autos detenidos frente a 863 del plan base,
+y termina la hora con 48 autos todavía en la red frente a 223.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_simulador.png}
+\caption{Simulador en tiempo real a las 08:30, a mitad de la hora medida. Izquierda a derecha: plan base, mejor AG y mejor ABC.
+Las rayas rojas sobre las calles son colas de autos detenidos.}
+\label{fig:sim}
+\end{figure}
 
 %==========================================================
 \section{Análisis y discusión}

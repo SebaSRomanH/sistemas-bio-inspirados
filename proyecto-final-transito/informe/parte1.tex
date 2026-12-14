@@ -29,6 +29,13 @@ autoridad. Por eso, el \emph{plan base} es un plan modelado, y las mejoras que s
 control se usan además una grilla de $2\times2$ cruces (para pruebas rápidas) y la grilla de $6\times6$ del Taller~1
 (Mini-Manhattan), con el mismo motor de simulación.
 
+\begin{figure}[H]
+\centering\includegraphics[width=0.78\textwidth]{fig_red.png}
+\caption{Red de Providencia modelada: 89 cruces y 228 tramos dirigidos (grosor según la categoría de la calle). Los 30 cruces
+marcados con un anillo son los que deciden los algoritmos.}
+\label{fig:red}
+\end{figure}
+
 \begin{intuicion}[: una orquesta sin director]
 Cada semáforo es un músico que toca su parte. Aunque cada uno toque bien, si no están coordinados la red ``desafina'': un verde
 largo en un cruce solo sirve si el siguiente no está en rojo. Optimizar la red es buscar la partitura completa, y por eso no basta
